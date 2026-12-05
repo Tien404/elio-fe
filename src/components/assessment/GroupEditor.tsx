@@ -39,33 +39,15 @@ export function GroupEditor({
   return (
     <Dialog title={group ? 'Edit group' : 'Create group'} close={close}>
       <Feedback action={action} review={close} />
-      <Field
-        label="Group name"
-        maxLength={120}
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-      />
       <LoadState {...result} retry={result.reload} />
-      {teacher && (
-        <fieldset className="account-options" disabled={action.pending || result.loading}>
-          <legend>Assigned students</legend>
-          {result.data && !students.length && <Status>No eligible students are available.</Status>}
-          {students.map((a) => (
-            <label key={a.id}>
-              <input
-                type="checkbox"
-                checked={ids.includes(a.id)}
-                onChange={(e) =>
-                  setIds((old) =>
-                    e.target.checked ? [...old, a.id] : old.filter((id) => id !== a.id),
-                  )
-                }
-              />
-              {a.displayName} · {a.id} · {a.status.toLowerCase()}
-            </label>
-          ))}
-        </fieldset>
-      )}
+      <GroupEditorFields
+        name={name}
+        ids={ids}
+        students={teacher ? students : undefined}
+        disabled={action.pending || result.loading}
+        onName={setName}
+        onIds={setIds}
+      />
       <div className="actions">
         <Button icon="cancel-dark" tone="secondary" disabled={action.pending} onClick={close}>
           Cancel
@@ -97,5 +79,52 @@ export function GroupEditor({
         </Button>
       </div>
     </Dialog>
+  )
+}
+
+export function GroupEditorFields({
+  name,
+  ids,
+  students,
+  disabled,
+  onName,
+  onIds,
+}: {
+  name: string
+  ids: number[]
+  students?: { id: number; displayName: string; status?: string }[]
+  disabled?: boolean
+  onName(name: string): void
+  onIds(ids: number[]): void
+}) {
+  return (
+    <>
+      <Field
+        label="Group name"
+        maxLength={120}
+        value={name}
+        disabled={disabled}
+        onChange={(e) => onName(e.target.value)}
+      />
+      {students && (
+        <fieldset className="account-options" disabled={disabled}>
+          <legend>Assigned students</legend>
+          {!students.length && <Status>No eligible students are available.</Status>}
+          {students.map((a) => (
+            <label key={a.id}>
+              <input
+                type="checkbox"
+                checked={ids.includes(a.id)}
+                onChange={(e) =>
+                  onIds(e.target.checked ? [...ids, a.id] : ids.filter((id) => id !== a.id))
+                }
+              />
+              {a.displayName} · {a.id}
+              {a.status && ` · ${a.status.toLowerCase()}`}
+            </label>
+          ))}
+        </fieldset>
+      )}
+    </>
   )
 }

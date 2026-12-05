@@ -1,5 +1,5 @@
 import { ActionButton as Button } from '@/components/workspace/WorkspaceUI'
-import { useCallback, useState } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
 import { Dialog, Field, Status } from '@/components/ui'
 import { Feedback, Select, TextArea } from '@/components/workspace/WorkspaceUI'
 import { FileUploader } from './Files'
@@ -14,14 +14,24 @@ export function AssignmentEditor({
   view,
   close,
   saved,
+  importReview,
 }: {
   offeringId: number
   view?: AssignmentView
   close(): void
   saved(id: number): void
+  importReview?: {
+    initial: AssignmentInput
+    confirmMode: boolean
+    evidence: ReactNode
+    groups(input: AssignmentInput): ReactNode
+    canSave(input: AssignmentInput): boolean
+    confirm(input: AssignmentInput): Promise<number>
+  }
 }) {
   const [snapshot, setSnapshot] = useState(view),
     [preview, setPreview] = useState(false),
+    [modeSelected, setModeSelected] = useState(!importReview?.confirmMode),
     action = useAction()
   const base = () => {
     const a = snapshot?.assignment,
@@ -43,7 +53,7 @@ export function AssignmentEditor({
       mandatory: snapshot?.mandatory ?? true,
     } satisfies AssignmentInput
   }
-  const [input, setInput] = useState<AssignmentInput>(base),
+  const [input, setInput] = useState<AssignmentInput>(() => importReview?.initial ?? base()),
     [files, setFiles] = useState<FileAsset[]>(snapshot?.attachments ?? [])
   const load = useCallback(
       () => services.content.topics(offeringId, { pageSize: 100 }),
@@ -66,7 +76,13 @@ export function AssignmentEditor({
     <Dialog
       icon={view ? 'edit' : 'assignments'}
       wide
-      title={published ? 'Extend assignment deadlines' : 'Assignment editor'}
+      title={
+        importReview
+          ? 'Review PDF import'
+          : published
+            ? 'Extend assignment deadlines'
+            : 'Assignment editor'
+      }
       close={close}
     >
       <Feedback
@@ -90,6 +106,7 @@ export function AssignmentEditor({
             : undefined
         }
       />
+      {importReview?.evidence}
       {preview ? (
         <>
           <h3>{input.title || 'Untitled assignment'}</h3>
@@ -129,26 +146,43 @@ export function AssignmentEditor({
               ))}
             </Select>
             {topics.error && <Status error>{topics.error.message}</Status>}
-            {input.mode === 'GROUP' && (
+            {modeSelected && input.mode === 'GROUP' && (
               <>
+                {importReview && (
+                  <Field
+                    label="Minimum group size"
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={input.minGroupSize ?? ''}
+                    onChange={(e) => update('minGroupSize', Number(e.target.value) || null)}
+                  />
+                )}
                 <Field
                   label="Maximum group size"
                   type="number"
                   min={1}
                   max={20}
-                  value={input.maxGroupSize ?? 4}
-                  onChange={(e) => update('maxGroupSize', Number(e.target.value))}
-                />
-                <Select
-                  label="Group formation"
-                  value={input.groupFormation ?? 'SELF'}
+                  value={input.maxGroupSize ?? (importReview ? '' : 4)}
                   onChange={(e) =>
-                    update('groupFormation', e.target.value as 'SELF' | 'INSTRUCTOR')
+                    update(
+                      'maxGroupSize',
+                      importReview && !e.target.value ? null : Number(e.target.value),
+                    )
                   }
-                >
-                  <option value="SELF">Students choose their groups</option>
-                  <option value="INSTRUCTOR">Instructor assigns groups</option>
-                </Select>
+                />
+                {!importReview && (
+                  <Select
+                    label="Group formation"
+                    value={input.groupFormation ?? 'SELF'}
+                    onChange={(e) =>
+                      update('groupFormation', e.target.value as 'SELF' | 'INSTRUCTOR')
+                    }
+                  >
+                    <option value="SELF">Students choose their groups</option>
+                    <option value="INSTRUCTOR">Instructor assigns groups</option>
+                  </Select>
+                )}
               </>
             )}
             <div className="form-grid">
@@ -157,7 +191,7 @@ export function AssignmentEditor({
                 type="number"
                 min="0.01"
                 step="0.01"
-                value={input.maxScore}
+                value={importReview && !input.maxScore ? '' : input.maxScore}
                 onChange={(e) => update('maxScore', Number(e.target.value))}
               />
               <Field
@@ -171,9 +205,13 @@ export function AssignmentEditor({
               />
               <Select
                 label="Assignment mode"
-                value={input.mode}
-                onChange={(e) => update('mode', e.target.value as AssignmentInput['mode'])}
+                value={modeSelected ? input.mode : ''}
+                onChange={(e) => {
+                  setModeSelected(!!e.target.value)
+                  if (e.target.value) update('mode', e.target.value as AssignmentInput['mode'])
+                }}
               >
+                {importReview && <option value="">Choose an assignment mode</option>}
                 <option value="INDIVIDUAL">Individual</option>
                 <option value="GROUP">Group</option>
               </Select>
@@ -201,14 +239,16 @@ export function AssignmentEditor({
                   label={['Open time', 'Submission deadline', 'Submission lock time'][i]}
                   type="datetime-local"
                   disabled={!!published && key === 'openAt'}
-                  value={vietnamInput(input[key])}
+                  value={input[key] ? vietnamInput(input[key]) : ''}
                   onInput={(e) => {
-                    if (e.currentTarget.value) update(key, utcInput(e.currentTarget.value))
+                    if (e.currentTarget.value || importReview)
+                      update(key, utcInput(e.currentTarget.value))
                   }}
                 />
               ))}
             </div>
           </fieldset>
+          {modeSelected && input.mode === 'GROUP' && importReview?.groups(input)}
           <div className="actions">
             <Button icon="cancel-dark" tone="secondary" disabled={action.pending} onClick={close}>
               Cancel
@@ -218,17 +258,23 @@ export function AssignmentEditor({
             </Button>
             <Button
               tone="secondary"
-              disabled={action.pending}
+              disabled={
+                action.pending ||
+                (!!importReview && (!modeSelected || !importReview.canSave(input)))
+              }
               onClick={() =>
                 void action.run(
-                  () => save(published ? 'PUBLISHED' : 'DRAFT'),
-                  (v) => saved(v.assignment.id),
+                  () =>
+                    importReview
+                      ? importReview.confirm({ ...input, fileIds: files.map((file) => file.id) })
+                      : save(published ? 'PUBLISHED' : 'DRAFT').then((view) => view.assignment.id),
+                  saved,
                 )
               }
             >
               {published ? 'Save extension' : 'Save draft'}
             </Button>
-            {!published && (
+            {!published && !importReview && (
               <Button
                 disabled={action.pending}
                 onClick={() =>

@@ -156,6 +156,96 @@ function validate(input: AssignmentInput, offeringId: number) {
   )
     throw new ServiceError(422, 'Choose a topic in this course section.')
 }
+export function saveAssignment(
+  offeringId: number,
+  id: number | null,
+  input: AssignmentInput,
+  expectedVersion?: number,
+) {
+  const { store: s, me } = requireAcademic(offeringId, true),
+    a = id ? assignmentAccess(id, true).a : null
+  if (a && a.offeringId !== offeringId)
+    throw new ServiceError(404, 'Assignment not found in this section.')
+  if (a) version(a.version, expectedVersion)
+  validate(input, offeringId)
+  const old = a ? meta(a) : null
+  if (a?.status === 'ARCHIVED') throw new ServiceError(409, 'Archived assignments are read-only.')
+  if (old?.everPublished && a) {
+    if (input.mode !== a.mode)
+      throw new ServiceError(409, 'Assignment mode is immutable after publication.')
+    const hasGrade = s.grades.some((g) =>
+      s.submissions.some((sub) => sub.assignmentId === a.id && sub.id === g.submissionId),
+    )
+    const changedTimes = input.dueAt !== a.dueAt || input.cutoffAt !== a.cutoffAt
+    if (
+      input.openAt !== a.openAt ||
+      input.maxScore !== a.maxScore ||
+      input.title !== a.title ||
+      input.instructions !== a.instructions ||
+      input.topicId !== old.topicId ||
+      input.mandatory !== old.mandatory ||
+      JSON.stringify(input.fileIds) !== JSON.stringify(old.fileIds) ||
+      input.weight !== a.weight
+    )
+      throw new ServiceError(
+        409,
+        'After publication, only deadline extensions and archive are available. Configure weights from the gradebook.',
+      )
+    if (
+      input.status === 'DRAFT' ||
+      (changedTimes &&
+        (hasGrade ||
+          Date.parse(input.dueAt) < Date.parse(a.dueAt) ||
+          Date.parse(input.cutoffAt) < Date.parse(a.cutoffAt)))
+    )
+      throw new ServiceError(
+        409,
+        'Deadlines can only be extended before any grade or missing-zero has been saved.',
+      )
+  }
+  if (a && a.mode !== input.mode && s.groups.some((g) => g.assignmentId === a.id))
+    throw new ServiceError(
+      409,
+      'This draft already has groups. Keep Group mode or create a new assignment draft.',
+    )
+  const files = validateAssets(
+    input.fileIds,
+    offeringId,
+    'ASSIGNMENT_ATTACHMENT',
+    me.account.id,
+    old?.fileIds,
+  )
+  const row: Assignment = {
+    id: a?.id ?? nextId(s.assignments),
+    offeringId,
+    title: input.title.trim(),
+    instructions: input.instructions,
+    mode: input.mode,
+    groupFormation: input.groupFormation ?? 'SELF',
+    maxGroupSize: input.mode === 'GROUP' ? (input.maxGroupSize ?? 4) : null,
+    status: input.status,
+    openAt: new Date(input.openAt).toISOString(),
+    dueAt: new Date(input.dueAt).toISOString(),
+    cutoffAt: new Date(input.cutoffAt).toISOString(),
+    maxScore: input.maxScore,
+    weight: input.weight,
+    version: (a?.version ?? 0) + 1,
+  }
+  if (a) Object.assign(a, row)
+  else s.assignments.push(row)
+  s.assessment.meta[row.id] = {
+    topicId: input.topicId,
+    fileIds: input.fileIds,
+    mandatory: input.mandatory,
+    everPublished: !!old?.everPublished || input.status === 'PUBLISHED',
+  }
+  files.forEach((f) => (f.state = 'ATTACHED'))
+  s.assessment.weightVersions[offeringId] = (s.assessment.weightVersions[offeringId] ?? 1) + 1
+  if (input.status === 'PUBLISHED')
+    notify(offeringId, 'An assignment was updated.', `/assignments/${row.id}`)
+  audit(offeringId, 'ASSIGNMENT_SAVED', row.id, 'Assignment configuration saved.', 'ASSIGNMENT')
+  return assignmentView(a ?? row)
+}
 export const assignmentMethods = {
   list: (query: import('@/services/assessment-contracts').AssignmentQuery = {}) =>
     request((preset) => {
@@ -183,100 +273,7 @@ export const assignmentMethods = {
     }),
   get: (id: number) => request(() => assignmentView(assignmentAccess(id).a)),
   save: (offeringId: number, id: number | null, input: AssignmentInput, expectedVersion?: number) =>
-    request(() =>
-      commit(() => {
-        const { store: s, me } = requireAcademic(offeringId, true),
-          a = id ? assignmentAccess(id, true).a : null
-        if (a && a.offeringId !== offeringId)
-          throw new ServiceError(404, 'Assignment not found in this section.')
-        if (a) version(a.version, expectedVersion)
-        validate(input, offeringId)
-        const old = a ? meta(a) : null
-        if (a?.status === 'ARCHIVED')
-          throw new ServiceError(409, 'Archived assignments are read-only.')
-        if (old?.everPublished && a) {
-          if (input.mode !== a.mode)
-            throw new ServiceError(409, 'Assignment mode is immutable after publication.')
-          const hasGrade = s.grades.some((g) =>
-            s.submissions.some((sub) => sub.assignmentId === a.id && sub.id === g.submissionId),
-          )
-          const changedTimes = input.dueAt !== a.dueAt || input.cutoffAt !== a.cutoffAt
-          if (
-            input.openAt !== a.openAt ||
-            input.maxScore !== a.maxScore ||
-            input.title !== a.title ||
-            input.instructions !== a.instructions ||
-            input.topicId !== old.topicId ||
-            input.mandatory !== old.mandatory ||
-            JSON.stringify(input.fileIds) !== JSON.stringify(old.fileIds) ||
-            input.weight !== a.weight
-          )
-            throw new ServiceError(
-              409,
-              'After publication, only deadline extensions and archive are available. Configure weights from the gradebook.',
-            )
-          if (
-            input.status === 'DRAFT' ||
-            (changedTimes &&
-              (hasGrade ||
-                Date.parse(input.dueAt) < Date.parse(a.dueAt) ||
-                Date.parse(input.cutoffAt) < Date.parse(a.cutoffAt)))
-          )
-            throw new ServiceError(
-              409,
-              'Deadlines can only be extended before any grade or missing-zero has been saved.',
-            )
-        }
-        if (a && a.mode !== input.mode && s.groups.some((g) => g.assignmentId === a.id))
-          throw new ServiceError(
-            409,
-            'This draft already has groups. Keep Group mode or create a new assignment draft.',
-          )
-        const files = validateAssets(
-          input.fileIds,
-          offeringId,
-          'ASSIGNMENT_ATTACHMENT',
-          me.account.id,
-          old?.fileIds,
-        )
-        const row: Assignment = {
-          id: a?.id ?? nextId(s.assignments),
-          offeringId,
-          title: input.title.trim(),
-          instructions: input.instructions,
-          mode: input.mode,
-          groupFormation: input.groupFormation ?? 'SELF',
-          maxGroupSize: input.mode === 'GROUP' ? (input.maxGroupSize ?? 4) : null,
-          status: input.status,
-          openAt: new Date(input.openAt).toISOString(),
-          dueAt: new Date(input.dueAt).toISOString(),
-          cutoffAt: new Date(input.cutoffAt).toISOString(),
-          maxScore: input.maxScore,
-          weight: input.weight,
-          version: (a?.version ?? 0) + 1,
-        }
-        if (a) Object.assign(a, row)
-        else s.assignments.push(row)
-        s.assessment.meta[row.id] = {
-          topicId: input.topicId,
-          fileIds: input.fileIds,
-          mandatory: input.mandatory,
-          everPublished: !!old?.everPublished || input.status === 'PUBLISHED',
-        }
-        files.forEach((f) => (f.state = 'ATTACHED'))
-        s.assessment.weightVersions[offeringId] = (s.assessment.weightVersions[offeringId] ?? 1) + 1
-        if (input.status === 'PUBLISHED')
-          notify(offeringId, 'An assignment was updated.', `/assignments/${row.id}`)
-        audit(
-          offeringId,
-          'ASSIGNMENT_SAVED',
-          row.id,
-          'Assignment configuration saved.',
-          'ASSIGNMENT',
-        )
-        return assignmentView(a ?? row)
-      }),
-    ),
+    request(() => commit(() => saveAssignment(offeringId, id, input, expectedVersion))),
   groups: (id: number, query: import('@/services/course-contracts').PageQuery = {}) =>
     request((p) => {
       const { a, teacher, me, store: s } = assignmentAccess(id)

@@ -1,0 +1,22 @@
+{$ELIO_SITE_ADDRESS:eliolms.me} {
+	@backend path /api /api/* /health/live /health/ready /health/version
+	handle @backend {
+		reverse_proxy api:8000
+	}
+
+	handle /frontend-version.txt {
+		root * /srv
+		header Cache-Control "no-store"
+		file_server
+	}
+
+	handle {
+		root * /srv
+		encode zstd gzip
+		route {
+			try_files {path} /index.html
+			header /index.html Cache-Control "no-cache"
+			file_server
+		}
+	}
+}

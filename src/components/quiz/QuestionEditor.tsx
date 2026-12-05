@@ -14,23 +14,31 @@ import type { QuestionInput, QuestionItem } from '@/services/quiz-contracts'
 export function QuestionEditor({
   offeringId,
   question,
+  review,
   close,
 }: {
   offeringId: number
   question?: QuestionItem
+  review?: {
+    input: QuestionInput
+    needsType: boolean
+    apply(input: QuestionInput): void
+  }
   close(): void
 }) {
   const [snapshot, setSnapshot] = useState(question),
     [input, setInput] = useState<QuestionInput>(
-      question ?? {
-        prompt: '',
-        kind: 'SINGLE_CHOICE',
-        options: { '1': '', '2': '', '3': '', '4': '' },
-        correctKey: '1',
-        points: 1,
-        explanation: null,
-      },
+      review?.input ??
+        question ?? {
+          prompt: '',
+          kind: 'SINGLE_CHOICE',
+          options: { '1': '', '2': '', '3': '', '4': '' },
+          correctKey: '1',
+          points: 1,
+          explanation: null,
+        },
     ),
+    [typeSelected, setTypeSelected] = useState(!review?.needsType),
     action = useAction()
   function field<K extends keyof QuestionInput>(key: K, value: QuestionInput[K]) {
     setInput((v) => ({ ...v, [key]: value }))
@@ -40,11 +48,12 @@ export function QuestionEditor({
       value === 'TRUE_FALSE'
         ? { '1': 'True', '2': 'False' }
         : { '1': '', '2': '', '3': '', '4': '' }
+    setTypeSelected(true)
     setInput((v) => ({
       ...v,
       kind: value,
       options,
-      correctKey: '1',
+      correctKey: review ? '' : '1',
     }))
   }
   function add() {
@@ -78,9 +87,10 @@ export function QuestionEditor({
       <fieldset disabled={action.pending}>
         <Select
           label="Question type"
-          value={input.kind}
+          value={typeSelected ? input.kind : ''}
           onChange={(e) => kind(e.target.value as QuestionInput['kind'])}
         >
+          {!typeSelected && <option value="">Select a supported question type</option>}
           <option value="SINGLE_CHOICE">Multiple choice · One correct</option>
           <option value="TRUE_FALSE">True / False</option>
         </Select>
@@ -95,7 +105,8 @@ export function QuestionEditor({
             <div key={key}>
               <Field
                 label={`Choice ${quizOptionLabel(key)}`}
-                maxLength={2000}
+                maxLength={review ? 1000 : 2000}
+                readOnly={!!review && input.kind === 'TRUE_FALSE'}
                 value={value}
                 onChange={(e) => field('options', { ...input.options, [key]: e.target.value })}
               />
@@ -124,7 +135,7 @@ export function QuestionEditor({
             <Button
               icon="add"
               tone="secondary"
-              disabled={Object.keys(input.options).length >= 20}
+              disabled={Object.keys(input.options).length >= (review ? 8 : 20)}
               onClick={add}
             >
               Add option
@@ -152,12 +163,12 @@ export function QuestionEditor({
           type="number"
           min="0.01"
           step="0.01"
-          value={input.points}
+          value={review && !input.points ? '' : input.points}
           onChange={(e) => field('points', Number(e.target.value))}
         />
         <TextArea
           label="Explanation (shown only after result release)"
-          maxLength={10000}
+          maxLength={review ? 5000 : 10000}
           value={input.explanation ?? ''}
           onChange={(e) => field('explanation', e.target.value || null)}
         />
@@ -169,8 +180,12 @@ export function QuestionEditor({
         </Button>
         <Button
           icon="quiz-save-white"
-          disabled={action.pending || mustReview(action.error)}
-          onClick={() =>
+          disabled={action.pending || mustReview(action.error) || !typeSelected}
+          onClick={() => {
+            if (review) {
+              review.apply(input)
+              return
+            }
             void action.run(
               () =>
                 services.quiz.saveQuestion(
@@ -181,9 +196,9 @@ export function QuestionEditor({
                 ),
               close,
             )
-          }
+          }}
         >
-          Save question
+          {review ? 'Apply changes' : 'Save question'}
         </Button>
       </div>
     </Dialog>

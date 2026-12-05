@@ -50,3 +50,5 @@ npm run build
 `docker build --platform linux/amd64 --build-arg RELEASE_SHA="$(git rev-parse HEAD)" -t elio-frontend:local .` build Vite ở API mode và phục vụ `dist` bằng Caddy. Caddy chuyển tiếp `/api` và các route health/version tới service Compose `api:8000`. API và UI dùng cùng origin. `/frontend-version.txt` trả Git SHA của frontend. Cấu hình Compose chạy chung nằm trong thư mục `deploy` của repo backend.
 
 Workflow GitHub Actions chạy check, test và build API/mock. Push lên `main` với CI đạt mới phát hành image GHCR. Deploy cần được bật bằng cấu hình production sau khi VM nhận đủ hai image đầu tiên.
+
+Sau deploy, đối chiếu SHA frontend tại `/frontend-version.txt` và SHA backend tại `/health/version`.

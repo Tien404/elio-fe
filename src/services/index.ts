@@ -1,3 +1,5 @@
+import { apiAssignmentPdf, apiQuizPdf } from '@/api/pdf-import'
+import { mockAssignmentPdf, mockQuizPdf, resetMockAssignmentPdf } from '@/mocks/pdf-import'
 import { apiQuiz } from '@/api/quiz'
 export { getOwnQuizResults } from '@/api/quiz'
 import { apiIdentity } from '@/api/identity'
@@ -40,6 +42,8 @@ import { scenarios } from '@/mocks/scenarios'
 
 const source = import.meta.env.VITE_DATA_SOURCE || 'api'
 export const apiMode = source === 'api'
+export const quizPdf = apiMode ? apiQuizPdf : mockQuizPdf
+export const assignmentPdf = apiMode ? apiAssignmentPdf : mockAssignmentPdf
 if (source !== 'mock' && source !== 'api') throw new Error('VITE_DATA_SOURCE must be mock or api.')
 const unavailable = async (): Promise<never> => {
   throw new ServiceError(501, 'This feature is unavailable.')
@@ -102,6 +106,7 @@ export const demo =
           clearQuizResponseFaults()
           scenarios.reset()
           resetStore()
+          resetMockAssignmentPdf()
         },
       }
     : null

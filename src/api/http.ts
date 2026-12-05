@@ -55,7 +55,11 @@ export async function http<T>(path: string, init: RequestInit = {}): Promise<T> 
   }
   if (!['GET', 'HEAD'].includes(method)) window.dispatchEvent(new Event('elio:data'))
   if (response.status === 204) return undefined as T
-  if (['application/octet-stream', 'text/csv'].includes(headers.get('Accept') ?? ''))
+  if (
+    ['application/octet-stream', 'application/pdf', 'text/csv'].includes(
+      headers.get('Accept') ?? '',
+    )
+  )
     return response.blob() as Promise<T>
   return response.json() as Promise<T>
 }

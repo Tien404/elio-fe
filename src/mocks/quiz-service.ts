@@ -241,6 +241,106 @@ export function attemptView(a: StoredAttempt): AttemptView {
     durationMinutes: q.durationMinutes,
   }
 }
+function saveQuestion(
+  offeringId: number,
+  id: number | null,
+  input: QuestionInput,
+  expectedVersion?: number,
+) {
+  requireAcademic(offeringId, true)
+  const s = getStore(),
+    old = id ? questionAccess(id, true).q : null
+  if (old && old.offeringId !== offeringId)
+    throw new ServiceError(404, 'Question not found in this section.')
+  if (old) version(old.version, expectedVersion)
+  validateQuestion(input)
+  const q: QuestionItem = {
+    ...input,
+    prompt: input.prompt.trim(),
+    options: { ...input.options },
+    id: old?.id ?? nextId(s.quizEngine.bank),
+    offeringId,
+    version: (old?.version ?? 0) + 1,
+  }
+  if (old) Object.assign(old, q)
+  else s.quizEngine.bank.push(q)
+  audit(offeringId, 'QUESTION_SAVED', q.id, 'Question bank content updated.', 'QUESTION_ITEM')
+  return q
+}
+
+function saveQuiz(
+  offeringId: number,
+  id: number | null,
+  input: QuizInput,
+  expectedVersion?: number,
+) {
+  requireAcademic(offeringId, true)
+  const s = getStore(),
+    old = id ? quizAccess(id, true).q : null
+  if (old && old.offeringId !== offeringId)
+    throw new ServiceError(404, 'Quiz not found in this section.')
+  if (old) version(old.version, expectedVersion)
+  if (old?.status === 'ARCHIVED') throw new ServiceError(409, 'Archived quizzes are read-only.')
+  const selected = validateQuiz(input, offeringId),
+    m = old ? s.quizEngine.details[old.id] : null
+  if (old && m?.published) {
+    if (
+      input.title !== old.title ||
+      input.topicId !== m.topicId ||
+      input.mandatory !== m.mandatory ||
+      JSON.stringify(input.questions) !== JSON.stringify(m.selections) ||
+      input.weight !== (s.assessment.quizWeights[old.id] ?? 0)
+    )
+      throw new ServiceError(
+        409,
+        'Published content is immutable. Edit only timing before the first attempt; use gradebook for weights.',
+      )
+    if (
+      s.quizEngine.attempts.some((a) => a.quizId === old.id) &&
+      (input.openAt !== old.openAt ||
+        input.closeAt !== old.closeAt ||
+        input.durationMinutes !== old.durationMinutes)
+    )
+      throw new ServiceError(409, 'Schedule and duration are locked from the first attempt.')
+  }
+  const q: Quiz = {
+    id: old?.id ?? nextId(s.quizzes),
+    offeringId,
+    title: input.title.trim(),
+    maxAttempts: input.maxAttempts ?? 1,
+    gradingMethod: input.gradingMethod ?? 'HIGHEST_SCORE',
+    releasePolicy: input.releasePolicy ?? 'AFTER_CLOSE',
+    status: old?.status ?? 'DRAFT',
+    openAt: new Date(input.openAt).toISOString(),
+    closeAt: new Date(input.closeAt).toISOString(),
+    durationMinutes: input.durationMinutes,
+    maxScore: old && m?.published ? old.maxScore : sumQuizPoints(selected.map((x) => x.points)),
+    questionCount: selected.length,
+    version: (old?.version ?? 0) + 1,
+  }
+  if (old) Object.assign(old, q)
+  else s.quizzes.push(q)
+  s.quizEngine.details[q.id] = {
+    topicId: input.topicId,
+    mandatory: input.mandatory,
+    selections: input.questions.map((sel) => ({ ...sel })),
+    published: m?.published ?? null,
+  }
+  s.assessment.quizWeights[q.id] = input.weight
+  s.assessment.weightVersions[offeringId] = (s.assessment.weightVersions[offeringId] ?? 1) + 1
+  return quizView(old ?? q)
+}
+
+export function saveImportedQuiz(offeringId: number, input: QuizInput, questions: QuestionInput[]) {
+  return commit(() => {
+    const selections = questions.map((question) => {
+      const saved = saveQuestion(offeringId, null, question)
+      return { questionItemId: saved.id, points: saved.points }
+    })
+    return saveQuiz(offeringId, null, { ...input, questions: selections }).quiz.id
+  })
+}
+
 export const mockQuiz: QuizService = {
   bank: (offeringId, query = {}) =>
     request((p) => {
@@ -261,29 +361,7 @@ export const mockQuiz: QuizService = {
     }),
   question: (id) => request(() => questionAccess(id).q),
   saveQuestion: (offeringId, id, input, expectedVersion) =>
-    request(() =>
-      commit(() => {
-        requireAcademic(offeringId, true)
-        const s = getStore(),
-          old = id ? questionAccess(id, true).q : null
-        if (old && old.offeringId !== offeringId)
-          throw new ServiceError(404, 'Question not found in this section.')
-        if (old) version(old.version, expectedVersion)
-        validateQuestion(input)
-        const q: QuestionItem = {
-          ...input,
-          prompt: input.prompt.trim(),
-          options: { ...input.options },
-          id: old?.id ?? nextId(s.quizEngine.bank),
-          offeringId,
-          version: (old?.version ?? 0) + 1,
-        }
-        if (old) Object.assign(old, q)
-        else s.quizEngine.bank.push(q)
-        audit(offeringId, 'QUESTION_SAVED', q.id, 'Question bank content updated.', 'QUESTION_ITEM')
-        return q
-      }),
-    ),
+    request(() => commit(() => saveQuestion(offeringId, id, input, expectedVersion))),
   list: (query = {}) =>
     request((p) => {
       const { me } = current()
@@ -311,67 +389,7 @@ export const mockQuiz: QuizService = {
     }),
   get: (id) => request(() => quizView(quizAccess(id).q)),
   save: (offeringId, id, input, expectedVersion) =>
-    request(() =>
-      commit(() => {
-        requireAcademic(offeringId, true)
-        const s = getStore(),
-          old = id ? quizAccess(id, true).q : null
-        if (old && old.offeringId !== offeringId)
-          throw new ServiceError(404, 'Quiz not found in this section.')
-        if (old) version(old.version, expectedVersion)
-        if (old?.status === 'ARCHIVED')
-          throw new ServiceError(409, 'Archived quizzes are read-only.')
-        const selected = validateQuiz(input, offeringId),
-          m = old ? s.quizEngine.details[old.id] : null
-        if (old && m?.published) {
-          if (
-            input.title !== old.title ||
-            input.topicId !== m.topicId ||
-            input.mandatory !== m.mandatory ||
-            JSON.stringify(input.questions) !== JSON.stringify(m.selections) ||
-            input.weight !== (s.assessment.quizWeights[old.id] ?? 0)
-          )
-            throw new ServiceError(
-              409,
-              'Published content is immutable. Edit only timing before the first attempt; use gradebook for weights.',
-            )
-          if (
-            s.quizEngine.attempts.some((a) => a.quizId === old.id) &&
-            (input.openAt !== old.openAt ||
-              input.closeAt !== old.closeAt ||
-              input.durationMinutes !== old.durationMinutes)
-          )
-            throw new ServiceError(409, 'Schedule and duration are locked from the first attempt.')
-        }
-        const q: Quiz = {
-          id: old?.id ?? nextId(s.quizzes),
-          offeringId,
-          title: input.title.trim(),
-          maxAttempts: input.maxAttempts ?? 1,
-          gradingMethod: input.gradingMethod ?? 'HIGHEST_SCORE',
-          releasePolicy: input.releasePolicy ?? 'AFTER_CLOSE',
-          status: old?.status ?? 'DRAFT',
-          openAt: new Date(input.openAt).toISOString(),
-          closeAt: new Date(input.closeAt).toISOString(),
-          durationMinutes: input.durationMinutes,
-          maxScore:
-            old && m?.published ? old.maxScore : sumQuizPoints(selected.map((x) => x.points)),
-          questionCount: selected.length,
-          version: (old?.version ?? 0) + 1,
-        }
-        if (old) Object.assign(old, q)
-        else s.quizzes.push(q)
-        s.quizEngine.details[q.id] = {
-          topicId: input.topicId,
-          mandatory: input.mandatory,
-          selections: input.questions.map((sel) => ({ ...sel })),
-          published: m?.published ?? null,
-        }
-        s.assessment.quizWeights[q.id] = input.weight
-        s.assessment.weightVersions[offeringId] = (s.assessment.weightVersions[offeringId] ?? 1) + 1
-        return quizView(old ?? q)
-      }),
-    ),
+    request(() => commit(() => saveQuiz(offeringId, id, input, expectedVersion))),
   publish: (id, expectedVersion) =>
     request(() =>
       commit(() => {

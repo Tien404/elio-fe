@@ -10,6 +10,7 @@ import {
   Pager,
 } from '@/components/workspace/WorkspaceUI'
 import { SectionPicker } from '@/components/quiz/SectionPicker'
+import { QuizPdfImport } from '@/components/quiz/QuizPdfImport'
 import { QuizEditor } from '@/components/quiz/QuizEditor'
 import { services } from '@/services'
 import { useAuth } from '@/services/auth-context'
@@ -27,6 +28,7 @@ export function Quizzes() {
     status = params.get('status') ?? '',
     page = Number(params.get('page')) || 1,
     [create, setCreate] = useState(false),
+    [importing, setImporting] = useState(false),
     navigate = useNavigate(),
     load = useCallback(
       () =>
@@ -62,6 +64,11 @@ export function Quizzes() {
             {teacher && (
               <div className="header-action-column">
                 <div className="actions">
+                  {fixedId && section.data?.permissions.teach && (
+                    <Button tone="secondary" onClick={() => setImporting(true)}>
+                      Import PDF
+                    </Button>
+                  )}
                   <Button
                     icon="add"
                     disabled={!section.data?.permissions.teach}
@@ -168,6 +175,18 @@ export function Quizzes() {
             />
           ))}
       </Panel>
+      {importing && fixedId && section.data?.permissions.teach && (
+        <QuizPdfImport
+          key={fixedId}
+          offeringId={fixedId}
+          actorId={identity!.me.account.id}
+          close={() => setImporting(false)}
+          saved={(id) => {
+            setImporting(false)
+            navigate(`${prefix}/quizzes/${id}`)
+          }}
+        />
+      )}
       {create && offeringId > 0 && (
         <QuizEditor
           offeringId={offeringId}

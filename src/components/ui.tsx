@@ -191,7 +191,7 @@ export function EmptyState({
     <div className="empty-state" role="status">
       <span className={isIllustration ? 'empty-state-illustration' : 'empty-state-icon'}>
         {isIllustration ? (
-          <img src="/assets/notfound.webp" alt="" width={140} height={140} />
+          <img src="/assets/not-found.png" alt="" width={257} height={247} />
         ) : (
           <Icon name={icon} size={24} inheritColor />
         )}

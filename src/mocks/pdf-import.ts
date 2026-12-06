@@ -11,7 +11,7 @@ import { ServiceError } from '@/services/errors'
 import { saveImportedQuiz } from './quiz-service'
 import { sumQuizPoints } from '@/services/quiz-points'
 import { saveAssignment } from './assignment-service'
-import { account, nextId, requireAcademic, version } from './policy'
+import { account, nextId, requireAcademic } from './policy'
 import { request } from './scenarios'
 import { commit, now } from './store'
 
@@ -22,9 +22,6 @@ const jobs = new Map<
     offeringId: number
     file: File
     expiresAt: number
-    createKey: string
-    hash: string
-    confirmed?: string
     job: ImportJob
     plan?: GroupPlan
   }
@@ -52,29 +49,16 @@ function active(item: ReturnType<typeof entry>) {
   if (now() >= item.expiresAt) throw new ServiceError(410, 'This PDF import has expired.')
 }
 
-function create(offeringId: number, file: File, key: string, kind: ImportKind) {
+function create(offeringId: number, file: File, kind: ImportKind) {
   return request(async () => {
-    requireAcademic(offeringId, true)
+    const owner = requireAcademic(offeringId, true).me.account.id
     if (file.size > PDF_MAX_BYTES) throw new ServiceError(413, 'Choose a PDF up to 10 MiB.')
     if ((await file.slice(0, 5).text()) !== '%PDF-')
       throw new ServiceError(422, 'Choose a PDF file.')
-    const hash = Array.from(
-      new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer())),
-    ).join(',')
-    const owner = requireAcademic(offeringId, true).me.account.id
-    const existing = [...jobs.values()].find(
-      (item) => item.owner === owner && item.offeringId === offeringId && item.createKey === key,
-    )
-    if (existing) {
-      if (hash !== existing.hash || existing.job.kind !== kind)
-        throw new ServiceError(409, 'This upload key was already used.')
-      return structuredClone(existing.job)
-    }
     const job: ImportJob = {
       jobId: jobs.size + 1,
       kind,
       status: 'READY',
-      version: 1,
       attempts: 1,
       retryable: false,
       receipt: null,
@@ -120,15 +104,13 @@ function create(offeringId: number, file: File, key: string, kind: ImportKind) {
       offeringId,
       file,
       job,
-      createKey: key,
-      hash,
       expiresAt: now() + 86_400_000,
     })
     return structuredClone(job)
   })
 }
 
-type PdfBody = ConfirmQuiz | Parameters<AssignmentPdfService['confirm']>[3]
+type PdfBody = ConfirmQuiz | Parameters<AssignmentPdfService['confirm']>[2]
 const mockPdf: Omit<PdfImportService<PdfBody>, 'create'> = {
   get: (offeringId, id) =>
     request(() => {
@@ -155,17 +137,11 @@ const mockPdf: Omit<PdfImportService<PdfBody>, 'create'> = {
       active(item)
       throw new ServiceError(409, 'This import cannot be retried.')
     }),
-  confirm: (offeringId, job, key, body) =>
+  confirm: (offeringId, job, body) =>
     request(() => {
       const item = entry(offeringId, job.jobId)
-      const signature = JSON.stringify([key, body])
-      if (item.job.receipt) {
-        if (signature !== item.confirmed)
-          throw new ServiceError(409, 'This import already has a draft.')
-        return item.job.receipt
-      }
+      if (item.job.receipt) return item.job.receipt
       active(item)
-      version(item.job.version, job.version)
       if (item.job.status !== 'READY') throw new ServiceError(409, 'The preview is not ready.')
       if (body.kind !== item.job.kind) throw new ServiceError(422, 'Import kind does not match.')
       const draftId =
@@ -174,8 +150,6 @@ const mockPdf: Omit<PdfImportService<PdfBody>, 'create'> = {
           : saveAssignmentDraft(offeringId, item.plan, body)
       item.job.receipt = { jobId: job.jobId, draftId }
       item.job.status = 'SAVED'
-      item.job.version++
-      item.confirmed = signature
       return item.job.receipt
     }),
 }
@@ -183,7 +157,7 @@ const mockPdf: Omit<PdfImportService<PdfBody>, 'create'> = {
 function saveAssignmentDraft(
   offeringId: number,
   plan: GroupPlan | undefined,
-  body: Parameters<AssignmentPdfService['confirm']>[3],
+  body: Parameters<AssignmentPdfService['confirm']>[2],
 ) {
   const { assignment, groups } = body
   if (assignment.mode === 'GROUP') {
@@ -280,12 +254,11 @@ const quizPreview: NonNullable<ImportJob['preview']> = {
 
 export const mockAssignmentPdf: AssignmentPdfService = {
   ...mockPdf,
-  create: (offeringId, file, key) => create(offeringId, file, key, 'ASSIGNMENT'),
+  create: (offeringId, file) => create(offeringId, file, 'ASSIGNMENT'),
   plan: (offeringId, job, bounds) =>
     request(() => {
       const item = entry(offeringId, job.jobId)
       active(item)
-      version(item.job.version, job.version)
       if (item.job.status !== 'READY') throw new ServiceError(409, 'The preview is not ready.')
       const current = roster(offeringId)
       const { minGroupSize: low, maxGroupSize: high } = bounds
@@ -312,12 +285,11 @@ export const mockAssignmentPdf: AssignmentPdfService = {
         groups,
         feasible,
       }
-      item.job.version++
       return structuredClone({ ...item.job, groupPlan: item.plan })
     }),
 }
 
 export const mockQuizPdf: PdfImportService<ConfirmQuiz> = {
   ...mockPdf,
-  create: (offeringId, file, key) => create(offeringId, file, key, 'QUIZ'),
+  create: (offeringId, file) => create(offeringId, file, 'QUIZ'),
 }

@@ -7,7 +7,7 @@ và chức năng quản trị theo vai trò.
 
 ## Chạy
 
-Cài Node.js theo phiên bản trong `package.json` và npm, rồi chạy tại thư mục frontend:
+Cài Node.js 22.18+ trong dòng 22 hoặc Node.js 24+ và npm theo `package.json`. Từ checkout sạch của repo frontend, chạy các lệnh sau ở thư mục chứa `package.json`:
 
 ```sh
 npm ci
@@ -15,7 +15,7 @@ cp .env.example .env
 npm run dev
 ```
 
-Mở `http://localhost:5173`. Backend chạy tại `http://127.0.0.1:8000`.
+Mở `http://localhost:5173`. Với API mode, chuẩn bị MySQL, migration, seed local và FastAPI ở `http://127.0.0.1:8000` theo README repo backend. Bật worker PDF local bằng FakeProvider để thử hai luồng import.
 
 | Biến trong `.env`                        | Ý nghĩa                                                 |
 | ---------------------------------------- | ------------------------------------------------------- |
@@ -24,14 +24,15 @@ Mở `http://localhost:5173`. Backend chạy tại `http://127.0.0.1:8000`.
 | `VITE_DATA_SOURCE=mock`                  | Dùng dữ liệu mẫu trong frontend, chạy độc lập           |
 
 Với `api`, có thể đăng nhập `teacher@gmail.com` hoặc `student@gmail.com`, mật khẩu `12345678` sau khi chạy seed backend.
-Mật khẩu mẫu chỉ dùng cho local. Chế độ `api` không tự chuyển sang mock khi backend lỗi.
+Mật khẩu mẫu chỉ dùng cho local. Để chạy mock độc lập, dùng `VITE_DATA_SOURCE=mock npm run dev` rồi đăng nhập bằng thông tin mẫu trên màn hình. Chế độ `api` không tự chuyển sang mock khi backend lỗi.
 
 ## Kiểm tra
 
 ```sh
-npm test
 npm run check
-npm run build
+npm test
+VITE_DATA_SOURCE=api npm run build
+VITE_DATA_SOURCE=mock npm run build
 ```
 
 ## Các chức năng
@@ -50,5 +51,3 @@ npm run build
 `docker build --platform linux/amd64 --build-arg RELEASE_SHA="$(git rev-parse HEAD)" -t elio-frontend:local .` build Vite ở API mode và phục vụ `dist` bằng Caddy. Caddy chuyển tiếp `/api` và các route health/version tới service Compose `api:8000`. API và UI dùng cùng origin. `/frontend-version.txt` trả Git SHA của frontend. Cấu hình Compose chạy chung nằm trong thư mục `deploy` của repo backend.
 
 Workflow GitHub Actions chạy check, test và build API/mock. Push lên `main` với CI đạt mới phát hành image GHCR. Deploy cần được bật bằng cấu hình production sau khi VM nhận đủ hai image đầu tiên.
-
-Sau deploy, đối chiếu SHA frontend tại `/frontend-version.txt` và SHA backend tại `/health/version`.

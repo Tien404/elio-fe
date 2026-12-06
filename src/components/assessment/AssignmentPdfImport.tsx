@@ -83,7 +83,6 @@ export function AssignmentPdfImport({
   const [pollError, setPollError] = useState('')
   const [reading, setReading] = useState(false)
   const [saving, setSaving] = useState(false)
-  const uploadKey = useRef(crypto.randomUUID())
   const confirming = useRef(false)
   const action = useAction()
   const planAction = useAction()
@@ -206,12 +205,7 @@ export function AssignmentPdfImport({
       groups: currentPlan?.groups ?? [],
     }
     try {
-      const receipt = await assignmentPdf.confirm(
-        offeringId,
-        job,
-        `assignment-import-${job.jobId}`,
-        body,
-      )
+      const receipt = await assignmentPdf.confirm(offeringId, job, body)
       return receipt.draftId
     } catch (error) {
       if (error instanceof ServiceError && error.fields.code === 'ROSTER_CHANGED') {
@@ -219,10 +213,7 @@ export function AssignmentPdfImport({
         setNotice('The class roster changed. Review the updated group plan before saving again.')
         const latest = await assignmentPdf.get(offeringId, job.jobId)
         await calculate(input, latest)
-      } else if (
-        error instanceof ServiceError &&
-        (error.status === 0 || error.fields.code === 'IMPORT_CONFIRM_CONFLICT')
-      ) {
+      } else if (error instanceof ServiceError && error.status === 0) {
         const latest = await assignmentPdf.get(offeringId, job.jobId)
         if (latest.receipt) return latest.receipt.draftId
         setJob(latest)
@@ -341,7 +332,6 @@ export function AssignmentPdfImport({
     setPlan(null)
     setFile(null)
     setNotice('')
-    uploadKey.current = crypto.randomUUID()
     action.clear()
     planAction.clear()
   }
@@ -450,7 +440,6 @@ export function AssignmentPdfImport({
             onChange={(event) => {
               setFile(event.target.files?.[0] ?? null)
               action.clear()
-              uploadKey.current = crypto.randomUUID()
             }}
           />
           {file && file.size > PDF_MAX_BYTES && (
@@ -459,11 +448,7 @@ export function AssignmentPdfImport({
           <Button
             disabled={!file || file.size > PDF_MAX_BYTES || action.pending}
             onClick={() => {
-              if (file)
-                void action.run(
-                  () => assignmentPdf.create(offeringId, file, uploadKey.current),
-                  accept,
-                )
+              if (file) void action.run(() => assignmentPdf.create(offeringId, file), accept)
             }}
           >
             {action.pending ? 'Uploading…' : 'Upload PDF'}

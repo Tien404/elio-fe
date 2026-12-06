@@ -115,19 +115,14 @@ function QuizImportReview({
     if (confirmInFlight.current) throw new ServiceError(409, 'The quiz draft is being saved.')
     confirmInFlight.current = true
     try {
-      const result = await quizPdf.confirm(offeringId, job, `quiz-import-${job.jobId}`, {
+      const result = await quizPdf.confirm(offeringId, job, {
         kind: 'QUIZ',
         quiz: { ...input, totalPoints: Number(total) },
         questions: questions.flatMap((q) => (q ? [q] : [])),
       })
       return result.draftId
     } catch (error) {
-      if (
-        error instanceof ServiceError &&
-        (error.status === 0 ||
-          error.status === 412 ||
-          error.fields.code === 'IMPORT_CONFIRM_CONFLICT')
-      ) {
+      if (error instanceof ServiceError && error.status === 0) {
         const latest = await quizPdf.get(offeringId, job.jobId)
         if (latest.receipt) return latest.receipt.draftId
       }
@@ -324,7 +319,6 @@ export function QuizPdfImport({
   const [file, setFile] = useState<File | null>(null)
   const [checkStatus, setCheckStatus] = useState(0)
   const [pollError, setPollError] = useState('')
-  const key = useRef(crypto.randomUUID())
   const action = useAction()
   const id = job?.jobId ?? Number(sessionStorage.getItem(storage))
   const status = job?.status
@@ -369,7 +363,6 @@ export function QuizPdfImport({
     setJob(null)
     setFile(null)
     setPollError('')
-    key.current = crypto.randomUUID()
     action.clear()
   }
   if (job?.status === 'READY' && job.preview)
@@ -408,7 +401,6 @@ export function QuizPdfImport({
             disabled={action.pending}
             onChange={(event) => {
               setFile(event.target.files?.[0] ?? null)
-              key.current = crypto.randomUUID()
               action.clear()
             }}
           />
@@ -418,7 +410,7 @@ export function QuizPdfImport({
           <Button
             disabled={!file || file.size > PDF_MAX_BYTES || action.pending}
             onClick={() => {
-              if (file) void action.run(() => quizPdf.create(offeringId, file, key.current), accept)
+              if (file) void action.run(() => quizPdf.create(offeringId, file), accept)
             }}
           >
             {action.pending ? 'Uploading…' : 'Upload PDF'}

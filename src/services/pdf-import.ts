@@ -31,7 +31,6 @@ export interface ImportJob {
   jobId: number
   kind: ImportKind
   status: 'QUEUED' | 'PROCESSING' | 'READY' | 'FAILED' | 'EXPIRED' | 'SAVED'
-  version: number
   attempts: number
   retryable: boolean
   source: { fileName: string } | null
@@ -62,11 +61,11 @@ export interface ConfirmQuiz {
 }
 
 export interface PdfImportService<T> {
-  create(offeringId: number, file: File, key: string): Promise<ImportJob>
+  create(offeringId: number, file: File): Promise<ImportJob>
   get(offeringId: number, jobId: number): Promise<ImportJob>
   source(offeringId: number, jobId: number): Promise<Blob>
   retry(offeringId: number, job: ImportJob): Promise<ImportJob>
-  confirm(offeringId: number, job: ImportJob, key: string, body: T): Promise<ImportReceipt>
+  confirm(offeringId: number, job: ImportJob, body: T): Promise<ImportReceipt>
 }
 
 export interface AssignmentPdfService extends PdfImportService<ConfirmAssignment> {

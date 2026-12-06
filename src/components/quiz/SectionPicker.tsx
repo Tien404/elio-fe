@@ -53,7 +53,7 @@ export function SectionPicker({
           {result.data && <Pager value={result.data} change={setPage} />}
         </details>
       )}
-      {result.data && !result.data.items.length && (
+      {!all && result.data && !result.data.items.length && (
         <Status>No course sections match this search.</Status>
       )}
     </div>

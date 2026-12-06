@@ -1,4 +1,3 @@
-import { apiMode } from '@/services'
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { Button, Dialog, Field } from '@/components/ui'
 import { ActionButton, Feedback, TextArea } from '@/components/workspace/WorkspaceUI'
@@ -29,8 +28,7 @@ export function AnnouncementEditor({
   }, [focusId, preview])
   function submit(event: FormEvent) {
     event.preventDefault()
-    const publish =
-      apiMode || (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'publish'
+    const publish = true
     if (action.pending || mustReview(action.error) || (publish && !canPublish)) return
     void action.run(
       () =>
@@ -107,17 +105,6 @@ export function AnnouncementEditor({
             >
               Cancel
             </ActionButton>
-            {!apiMode && (
-              <ActionButton
-                tone="secondary"
-                icon="save-dark"
-                type="submit"
-                value="draft"
-                disabled={action.pending || mustReview(action.error)}
-              >
-                {action.pending ? 'Saving…' : 'Save draft'}
-              </ActionButton>
-            )}
             <ActionButton
               tone="secondary"
               icon="preview"

@@ -2,7 +2,7 @@ import { ActionButton as Button } from '@/components/workspace/WorkspaceUI'
 import { useState } from 'react'
 import { Dialog, Field, Status } from '@/components/ui'
 import { Feedback } from '@/components/workspace/WorkspaceUI'
-import { apiMode, services } from '@/services'
+import { services } from '@/services'
 import { mustReview } from '@/services/errors'
 import { useAction } from '@/services/use-action'
 import type { GradebookView } from '@/services/assessment-contracts'
@@ -29,14 +29,11 @@ export function WeightsDialog({
           weight <= 100 &&
           Math.abs(weight * 100 - Math.round(weight * 100)) < 0.000001,
       ) &&
-      (!apiMode || total === 100)
+      total === 100
   return (
     <Dialog title="Activity weights" close={close}>
       <Feedback action={action} review={close} />
-      <Status>
-        Total weight: {total}%.{' '}
-        {apiMode ? 'The total must be 100%.' : 'Other totals are saved as provisional.'}
-      </Status>
+      <Status>Total weight: {total}%. The total must be 100%.</Status>
       {snapshot.activities.map((a, i) => (
         <Field
           key={`${a.kind}:${a.activityId}`}

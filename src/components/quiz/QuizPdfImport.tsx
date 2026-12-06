@@ -3,7 +3,7 @@ import { Dialog, Field, Status } from '@/components/ui'
 import { ActionButton as Button, Feedback } from '@/components/workspace/WorkspaceUI'
 import { QuizEditor } from './QuizEditor'
 import { QuestionEditor } from './QuestionEditor'
-import { apiMode, quizPdf } from '@/services'
+import { quizPdf } from '@/services'
 import { ServiceError } from '@/services/errors'
 import { PDF_MAX_BYTES } from '@/services/pdf-import'
 import type { ConfirmQuizQuestion, ImportField, ImportJob } from '@/services/pdf-import'
@@ -135,9 +135,6 @@ function QuizImportReview({
   const fields = (
     <>
       <h3>Review questions</h3>
-      {!apiMode && (
-        <Status>Mock preview uses sample data. It does not read the selected PDF.</Status>
-      )}
       <div className="actions">
         {job.source && (
           <Button
@@ -314,7 +311,7 @@ export function QuizPdfImport({
   close(): void
   saved(id: number): void
 }) {
-  const storage = `elio:quiz-import:${apiMode}:${actorId}:${offeringId}`
+  const storage = `elio:quiz-import:${actorId}:${offeringId}`
   const [job, setJob] = useState<ImportJob | null>(null)
   const [file, setFile] = useState<File | null>(null)
   const [checkStatus, setCheckStatus] = useState(0)

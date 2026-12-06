@@ -10,7 +10,7 @@ import {
 } from '@/components/workspace/WorkspaceUI'
 import { EnrollmentDialog } from '@/components/workspace/EnrollmentDialog'
 import { useOffering } from '@/pages/workspace/offering-context'
-import { services, apiMode } from '@/services'
+import { services } from '@/services'
 import { useResource } from '@/services/use-resource'
 import type { Membership } from '@/services/contracts'
 
@@ -111,11 +111,6 @@ export function Members() {
           </p>
           <p>
             A changed code invalidates the old code immediately. Existing enrollment is preserved.
-            {!apiMode && (
-              <>
-                Share the section ID <strong>{id}</strong> with the code.
-              </>
-            )}
           </p>
           <div className="actions">
             {view.permissions.manageCode ? (

@@ -1,5 +1,4 @@
 import { useOfferingRoute } from '@/services/use-offering-route'
-import { LearningOverview } from '@/components/personal/LearningOverview'
 import { ActionButton as Button } from '@/components/workspace/WorkspaceUI'
 import { OwnResultsTable } from '@/components/assessment/OwnResultsTable'
 import { WorkspaceAccessContext } from '@/services/workspace-access-context'
@@ -9,7 +8,7 @@ import { Dialog, Field, Panel, Status, DataTable, Icon, PageHeader } from '@/com
 import { Feedback, LoadState, Pager, Select } from '@/components/workspace/WorkspaceUI'
 import { WeightsDialog } from '@/components/assessment/WeightsDialog'
 import { PublishedAssignmentResults } from '@/components/assessment/PublishedAssignmentResults'
-import { apiMode, services } from '@/services'
+import { services } from '@/services'
 import { useAuth } from '@/services/auth-context'
 import { useResource } from '@/services/use-resource'
 import { useAction } from '@/services/use-action'
@@ -21,9 +20,9 @@ export function Results() {
   const sectionId = offeringId ?? (Number(params.get('offeringId')) || undefined)
   if (identity!.me.account.role === 'ADMIN')
     return <Status error>Academic access is required to view results.</Status>
-  if (apiMode && identity!.me.account.role === 'STUDENT')
+  if (identity!.me.account.role === 'STUDENT')
     return <PublishedAssignmentResults offeringId={sectionId} />
-  return apiMode || sectionId ? <ResultsDetail /> : <LearningOverview mode="results" />
+  return <ResultsDetail />
 }
 function ResultsDetail() {
   const { prefix, offeringId: fixedId } = useOfferingRoute()

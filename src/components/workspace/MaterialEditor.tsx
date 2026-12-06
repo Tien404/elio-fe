@@ -12,7 +12,7 @@ import { UploadCloudIcon } from '@/components/assessment/Files'
 import { fileBadgeTone, fileExtension, formatFileSize } from '@/services/presentation'
 import type { MaterialView } from '@/services/course-contracts'
 import type { FileAsset, Resource } from '@/services/contracts'
-import { apiMode, services } from '@/services'
+import { services } from '@/services'
 import { useAction } from '@/services/use-action'
 import { useResource } from '@/services/use-resource'
 
@@ -237,9 +237,7 @@ export function MaterialEditor({
                   <UploadCloudIcon />
                 </div>
                 <p className="upload-dropzone-title">Choose a file or drag &amp; drop it here.</p>
-                <p className="upload-dropzone-hint">
-                  Up to 50 MB.{!apiMode && ' Demo files are kept until the page reloads.'}
-                </p>
+                <p className="upload-dropzone-hint">Up to 50 MB.</p>
                 <Button
                   tone="secondary"
                   disabled={busy}

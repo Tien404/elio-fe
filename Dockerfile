@@ -6,9 +6,8 @@ RUN npm ci
 COPY index.html tsconfig*.json vite.config.ts ./
 COPY src/ ./src/
 COPY public/ ./public/
-ARG VITE_DATA_SOURCE=api
 ARG RELEASE_SHA=local
-RUN VITE_DATA_SOURCE="$VITE_DATA_SOURCE" npm run build \
+RUN npm run build \
     && printf '%s\n' "$RELEASE_SHA" > dist/frontend-version.txt
 
 FROM caddy:2-alpine

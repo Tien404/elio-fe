@@ -29,6 +29,7 @@ export interface Submission {
 }
 export interface AssignmentInput {
   maxGroupSize?: number | null
+  minGroupSize?: number | null
   groupFormation?: 'SELF' | 'INSTRUCTOR'
   title: string
   instructions: string | null

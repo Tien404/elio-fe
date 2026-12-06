@@ -5,6 +5,7 @@ import { useCallback, useState } from 'react'
 import { Link, useSearchParams, useNavigate } from 'react-router'
 import { DataTable, Field, Panel, PageHeader, EmptyState } from '@/components/ui'
 import { Badge, LoadState, Pager, Select } from '@/components/workspace/WorkspaceUI'
+import { AssignmentPdfImport } from '@/components/assessment/AssignmentPdfImport'
 import { AssignmentEditor } from '@/components/assessment/AssignmentEditor'
 import { services } from '@/services'
 import { useResource } from '@/services/use-resource'
@@ -16,7 +17,8 @@ export function Assignments() {
   const { identity } = useAuth(),
     [params, setParams] = useSearchParams(),
     navigate = useNavigate(),
-    [create, setCreate] = useState(false)
+    [create, setCreate] = useState(false),
+    [importing, setImporting] = useState(false)
   const offeringId = fixedId ?? (Number(params.get('offeringId')) || undefined),
     search = params.get('search') ?? '',
     status = params.get('status') ?? '',
@@ -56,6 +58,11 @@ export function Assignments() {
             {teacher && (
               <div className="header-action-column">
                 <div className="actions">
+                  {fixedId && writable && (
+                    <Button tone="secondary" onClick={() => setImporting(true)}>
+                      Import PDF
+                    </Button>
+                  )}
                   <Button
                     icon="add"
                     disabled={!offeringId || !writable}
@@ -176,6 +183,18 @@ export function Assignments() {
             />
           ))}
       </Panel>
+      {importing && fixedId && writable && (
+        <AssignmentPdfImport
+          key={fixedId}
+          offeringId={fixedId}
+          actorId={identity!.me.account.id}
+          close={() => setImporting(false)}
+          saved={(id) => {
+            setImporting(false)
+            navigate(`${prefix}/assignments/${id}`)
+          }}
+        />
+      )}
       {create && offeringId && (
         <AssignmentEditor
           offeringId={offeringId}

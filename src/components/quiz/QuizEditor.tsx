@@ -1,5 +1,5 @@
 import { sumQuizPoints } from '@/services/quiz-points'
-import { useCallback, useState } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
 import { Dialog, Field, Status } from '@/components/ui'
 import {
   ActionButton as Button,
@@ -34,11 +34,18 @@ function fromView(v: QuizView): QuizInput {
 export function QuizEditor({
   offeringId,
   view,
+  importReview,
   close,
   saved,
 }: {
   offeringId: number
   view?: QuizView
+  importReview?: {
+    title: string
+    fields: ReactNode
+    complete: boolean
+    confirm(input: QuizInput): Promise<number>
+  }
   close(): void
   saved(id: number): void
 }) {
@@ -47,12 +54,12 @@ export function QuizEditor({
       view
         ? fromView(view)
         : {
-            title: '',
+            title: importReview?.title ?? '',
             maxAttempts: 1,
             gradingMethod: 'HIGHEST_SCORE',
             releasePolicy: 'AFTER_CLOSE',
-            openAt: new Date().toISOString(),
-            closeAt: new Date(Date.now() + 3600000).toISOString(),
+            openAt: importReview ? '' : new Date().toISOString(),
+            closeAt: importReview ? '' : new Date(Date.now() + 3600000).toISOString(),
             durationMinutes: 20,
             weight: 0,
             topicId: null,
@@ -66,9 +73,11 @@ export function QuizEditor({
     [search, setSearch] = useState(''),
     [known, setKnown] = useState<QuestionItem[]>([]),
     action = useAction()
+  const reviewingImport = !!importReview
   const load = useCallback(
-      () => services.quiz.bank(offeringId, { page, search }),
-      [offeringId, page, search],
+      () =>
+        reviewingImport ? Promise.resolve(null) : services.quiz.bank(offeringId, { page, search }),
+      [offeringId, page, search, reviewingImport],
     ),
     bank = useResource(load, `quiz-editor-bank:${offeringId}:${page}:${search}`),
     topicsLoad = useCallback(
@@ -137,7 +146,7 @@ export function QuizEditor({
   return (
     <Dialog
       wide
-      title={published ? 'Quiz schedule' : 'Quiz editor'}
+      title={importReview ? 'Review quiz PDF' : published ? 'Quiz schedule' : 'Quiz editor'}
       close={close}
       icon={view ? 'edit' : 'quizzes'}
     >
@@ -237,9 +246,10 @@ export function QuizEditor({
               key={key}
               type="datetime-local"
               label={index ? 'Close time' : 'Open time'}
-              value={vietnamInput(input[key])}
+              value={input[key] ? vietnamInput(input[key]) : ''}
               onInput={(e) => {
-                if (e.currentTarget.value) update(key, utcInput(e.currentTarget.value))
+                if (e.currentTarget.value || importReview)
+                  update(key, e.currentTarget.value ? utcInput(e.currentTarget.value) : '')
               }}
             />
           ))}
@@ -253,161 +263,184 @@ export function QuizEditor({
           />
         </div>
       </fieldset>
-      <fieldset className="quiz-question-picker" disabled={action.pending || published}>
-        <legend>Question selection and order</legend>
-        <Field
-          label="Search bank"
-          maxLength={200}
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value)
-            setPage(1)
-          }}
-        />
-        <LoadState {...bank} retry={bank.reload} />
-        {bank.data?.items.map((q) => (
-          <label className="quiz-bank-choice" key={q.id}>
-            <input
-              type="checkbox"
-              checked={input.questions.some((s) => s.questionItemId === q.id)}
-              onChange={(e) => toggle(q, e.target.checked)}
+      {importReview ? (
+        <fieldset disabled={action.pending}>{importReview.fields}</fieldset>
+      ) : (
+        <>
+          <fieldset className="quiz-question-picker" disabled={action.pending || published}>
+            <legend>Question selection and order</legend>
+            <Field
+              label="Search bank"
+              maxLength={200}
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value)
+                setPage(1)
+              }}
             />
-            <span>
-              {q.prompt}
-              <small>
-                {q.kind === 'TRUE_FALSE' ? 'True / False' : 'Multiple choice'} · Bank score{' '}
-                {q.points}
-              </small>
-            </span>
-          </label>
-        ))}
-        {bank.data && <Pager value={bank.data} change={setPage} />}
-        <ol className="quiz-selected">
-          {input.questions.map((sel, index) => (
-            <li key={sel.questionItemId}>
-              <p>
-                {originals.get(sel.questionItemId)?.prompt ??
-                  snapshot?.teacherContent?.questions.find(
-                    (q) => q.questionItemId === sel.questionItemId,
-                  )?.prompt ??
-                  `Question ${sel.questionItemId}`}
-              </p>
-              <Field
-                label={`Points for question ${index + 1}`}
-                type="number"
-                min="0.01"
-                step="0.01"
-                value={sel.points}
-                onChange={(e) =>
-                  update(
-                    'questions',
-                    input.questions.map((s) =>
-                      s.questionItemId === sel.questionItemId
-                        ? { ...s, points: Number(e.target.value) }
-                        : s,
-                    ),
-                  )
-                }
-              />
-              <div className="actions">
+            <LoadState {...bank} retry={bank.reload} />
+            {bank.data?.items.map((q) => (
+              <label className="quiz-bank-choice" key={q.id}>
+                <input
+                  type="checkbox"
+                  checked={input.questions.some((s) => s.questionItemId === q.id)}
+                  onChange={(e) => toggle(q, e.target.checked)}
+                />
+                <span>
+                  {q.prompt}
+                  <small>
+                    {q.kind === 'TRUE_FALSE' ? 'True / False' : 'Multiple choice'} · Bank score{' '}
+                    {q.points}
+                  </small>
+                </span>
+              </label>
+            ))}
+            {bank.data && <Pager value={bank.data} change={setPage} />}
+            <ol className="quiz-selected">
+              {input.questions.map((sel, index) => (
+                <li key={sel.questionItemId}>
+                  <p>
+                    {originals.get(sel.questionItemId)?.prompt ??
+                      snapshot?.teacherContent?.questions.find(
+                        (q) => q.questionItemId === sel.questionItemId,
+                      )?.prompt ??
+                      `Question ${sel.questionItemId}`}
+                  </p>
+                  <Field
+                    label={`Points for question ${index + 1}`}
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    value={sel.points}
+                    onChange={(e) =>
+                      update(
+                        'questions',
+                        input.questions.map((s) =>
+                          s.questionItemId === sel.questionItemId
+                            ? { ...s, points: Number(e.target.value) }
+                            : s,
+                        ),
+                      )
+                    }
+                  />
+                  <div className="actions">
+                    <Button
+                      icon="move-up"
+                      tone="secondary"
+                      disabled={index === 0}
+                      onClick={() => move(index, -1)}
+                    >
+                      Move up
+                    </Button>
+                    <Button
+                      icon="move-down-white"
+                      disabled={index === input.questions.length - 1}
+                      onClick={() => move(index, 1)}
+                    >
+                      Move down
+                    </Button>
+                    <Button
+                      icon="trash-white"
+                      danger
+                      onClick={() =>
+                        update(
+                          'questions',
+                          input.questions.filter((s) => s.questionItemId !== sel.questionItemId),
+                        )
+                      }
+                    >
+                      Remove question
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </fieldset>
+          <div className="quiz-scoring-summary">
+            {!published && (
+              <div className="quiz-distribute-row">
+                <Field
+                  label="Total to distribute across questions"
+                  type="number"
+                  min={0.01}
+                  step={0.01}
+                  value={distributionTotal}
+                  onChange={(e) => setDistributionTotal(Number(e.target.value))}
+                />
                 <Button
-                  icon="move-up"
                   tone="secondary"
-                  disabled={index === 0}
-                  onClick={() => move(index, -1)}
-                >
-                  Move up
-                </Button>
-                <Button
-                  icon="move-down-white"
-                  disabled={index === input.questions.length - 1}
-                  onClick={() => move(index, 1)}
-                >
-                  Move down
-                </Button>
-                <Button
-                  icon="trash-white"
-                  danger
-                  onClick={() =>
+                  disabled={
+                    !input.questions.length ||
+                    !Number.isFinite(distributionTotal) ||
+                    Math.round(distributionTotal * 100) < input.questions.length
+                  }
+                  onClick={() => {
+                    const cents = Math.round(distributionTotal * 100),
+                      base = Math.floor(cents / input.questions.length)
                     update(
                       'questions',
-                      input.questions.filter((s) => s.questionItemId !== sel.questionItemId),
+                      input.questions.map((q, i) => ({
+                        ...q,
+                        points: (base + (i < cents % input.questions.length ? 1 : 0)) / 100,
+                      })),
                     )
-                  }
+                  }}
                 >
-                  Remove question
+                  Distribute points equally
                 </Button>
               </div>
-            </li>
-          ))}
-        </ol>
-      </fieldset>
-      <div className="quiz-scoring-summary">
-        {!published && (
-          <div className="quiz-distribute-row">
+            )}
             <Field
-              label="Total to distribute across questions"
-              type="number"
-              min={0.01}
-              step={0.01}
-              value={distributionTotal}
-              onChange={(e) => setDistributionTotal(Number(e.target.value))}
+              label="Maximum score · sum of question points"
+              readOnly
+              value={sumQuizPoints(input.questions.map((q) => q.points))}
             />
-            <Button
-              tone="secondary"
-              disabled={
-                !input.questions.length ||
-                !Number.isFinite(distributionTotal) ||
-                Math.round(distributionTotal * 100) < input.questions.length
-              }
-              onClick={() => {
-                const cents = Math.round(distributionTotal * 100),
-                  base = Math.floor(cents / input.questions.length)
-                update(
-                  'questions',
-                  input.questions.map((q, i) => ({
-                    ...q,
-                    points: (base + (i < cents % input.questions.length ? 1 : 0)) / 100,
-                  })),
-                )
-              }}
-            >
-              Distribute points equally
-            </Button>
           </div>
-        )}
-        <Field
-          label="Maximum score · sum of question points"
-          readOnly
-          value={sumQuizPoints(input.questions.map((q) => q.points))}
-        />
-      </div>
+        </>
+      )}
       <div className="actions">
         <Button icon="cancel-dark" tone="secondary" disabled={action.pending} onClick={close}>
           Cancel
         </Button>
-        <Button
-          icon="preview"
-          tone="secondary"
-          disabled={copies.length !== input.questions.length || !copies.length}
-          onClick={() => setPreview(true)}
-        >
-          Preview
-        </Button>
+        {!importReview && (
+          <Button
+            icon="preview"
+            tone="secondary"
+            disabled={copies.length !== input.questions.length || !copies.length}
+            onClick={() => setPreview(true)}
+          >
+            Preview
+          </Button>
+        )}
         <Button
           icon="save-dark"
           tone="secondary"
-          disabled={action.pending || mustReview(action.error) || !!snapshot?.scheduleLocked}
-          onClick={() =>
-            void action.run(
-              () => save(false),
-              (v) => saved(v.quiz.id),
-            )
+          disabled={
+            action.pending ||
+            (!!importReview &&
+              (!importReview.complete ||
+                !input.title.trim() ||
+                !(
+                  Date.parse(input.closeAt) - Date.parse(input.openAt) >=
+                  input.durationMinutes * 60000
+                ) ||
+                !Number.isInteger(input.durationMinutes) ||
+                input.durationMinutes < 1)) ||
+            (!importReview && mustReview(action.error)) ||
+            !!snapshot?.scheduleLocked
           }
+          onClick={() => {
+            if (importReview) void action.run(() => importReview.confirm(input), saved)
+            else
+              void action.run(
+                () => save(false),
+                (v) => saved(v.quiz.id),
+              )
+          }}
         >
           {published ? 'Save schedule' : 'Save draft'}
         </Button>
-        {!published && (
+        {!importReview && !published && (
           <Button
             icon="complete-white"
             disabled={action.pending || mustReview(action.error) || !input.questions.length}

@@ -64,6 +64,7 @@ export interface Resource {
 }
 export interface Assignment {
   maxGroupSize?: number | null
+  minGroupSize?: number | null
   groupFormation?: 'SELF' | 'INSTRUCTOR'
   id: number
   offeringId: number

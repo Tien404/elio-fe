@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { Panel, Dialog, Status, DataTable, NavigationButton, Icon } from '@/components/ui'
 import { ActionButton as Button, Feedback, LoadState } from '@/components/workspace/WorkspaceUI'
 import { AttemptResult } from '@/components/quiz/AttemptResult'
-import { apiMode, services } from '@/services'
+import { services } from '@/services'
 import { useAttempt } from '@/services/use-quiz'
 import { AnswerQueue } from '@/services/answer-queue'
 import { useAction } from '@/services/use-action'
@@ -192,7 +192,7 @@ function AttemptWorkspace({
                         checked={isSelected}
                         onChange={() => {
                           queue.edit(q.id, key)
-                          if (apiMode) queue.enqueue(q.id)
+                          queue.enqueue(q.id)
                         }}
                       />
                       <span className="quiz-option-text">

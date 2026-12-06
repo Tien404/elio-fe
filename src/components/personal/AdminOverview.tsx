@@ -1,13 +1,12 @@
 import { Link } from 'react-router'
 import { Icon, Panel } from '@/components/ui'
-import { apiMode, type services } from '@/services'
+import type { services } from '@/services'
 type View = Awaited<ReturnType<typeof services.personal.dashboard>>
 export function AdminOverview({ view }: { view: View }) {
   const metrics = [
     { label: 'Accounts', icon: 'people-duotone' },
     { label: 'Locked accounts', icon: 'lock-duotone' },
     { label: 'Open course sections', icon: 'metric-courses' },
-    ...(apiMode ? [] : [{ label: 'Operational audit entries', icon: 'metric-progress' }]),
   ]
   return (
     <>

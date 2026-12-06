@@ -3,7 +3,7 @@ import { AssignmentEditor } from './AssignmentEditor'
 import { GroupEditorFields } from './GroupEditor'
 import { Dialog, Field, Status } from '@/components/ui'
 import { ActionButton as Button, Feedback, Select } from '@/components/workspace/WorkspaceUI'
-import { apiMode, assignmentPdf } from '@/services'
+import { assignmentPdf } from '@/services'
 import type { AssignmentInput } from '@/services/assessment-contracts'
 import { ServiceError, errorMessage } from '@/services/errors'
 import { PDF_MAX_BYTES } from '@/services/pdf-import'
@@ -74,7 +74,7 @@ export function AssignmentPdfImport({
   close(): void
   saved(id: number): void
 }) {
-  const storageKey = `elio:assignment-import:${apiMode}:${actorId}:${offeringId}`
+  const storageKey = `elio:assignment-import:${actorId}:${offeringId}`
   const [job, setJob] = useState<ImportJob | null>(null)
   const [file, setFile] = useState<File | null>(null)
   const [plan, setPlan] = useState<GroupPlan | null>(null)
@@ -361,9 +361,6 @@ export function AssignmentPdfImport({
                 Review the extracted fields before saving. Times entered below use Vietnam time
                 (UTC+7).
               </p>
-              {!apiMode && (
-                <Status>Mock preview uses sample data. It does not read the selected PDF.</Status>
-              )}
               {notice && <Status>{notice}</Status>}
               <Feedback action={action} />
               {job.source && (

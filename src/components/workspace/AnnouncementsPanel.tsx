@@ -1,7 +1,6 @@
-import { apiMode } from '@/services'
 import { formatInstant } from '@/services/presentation'
 import { useCallback, useState } from 'react'
-import { Button, Dialog, Field, Icon, Panel, Status } from '@/components/ui'
+import { Button, Dialog, Field, Panel, Status } from '@/components/ui'
 import { AnnouncementEditor } from '@/components/workspace/AnnouncementEditor'
 import { ActionButton, Badge, Feedback, LoadState, Pager } from '@/components/workspace/WorkspaceUI'
 import type { AnnouncementView } from '@/services/course-contracts'
@@ -81,8 +80,7 @@ export function AnnouncementsPanel({
             {!result.data.items.length && <Status>No announcements are available.</Status>}
             {result.data.items.map((item) => {
               const hasManageActions =
-                (!apiMode && writable && item.status !== 'ARCHIVED') ||
-                (canPublish && item.status !== 'ARCHIVED' && item.hasUnpublishedChanges)
+                canPublish && item.status !== 'ARCHIVED' && item.hasUnpublishedChanges
               return (
                 <article
                   className="announcement-card clickable"
@@ -117,12 +115,6 @@ export function AnnouncementsPanel({
                       onClick={(e) => e.stopPropagation()}
                       onKeyDown={(e) => e.stopPropagation()}
                     >
-                      {!apiMode && writable && item.status !== 'ARCHIVED' && (
-                        <Button tone="secondary" onClick={() => setEditor({ item })}>
-                          <Icon name="edit" size={20} />
-                          Edit announcement
-                        </Button>
-                      )}
                       {canPublish && item.status !== 'ARCHIVED' && item.hasUnpublishedChanges && (
                         <ActionButton
                           icon="publish-small"

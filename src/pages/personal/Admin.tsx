@@ -5,7 +5,7 @@ import { Button, DataTable, Field, Icon, Panel, Status } from '@/components/ui'
 import { LoadState, Pager, Select } from '@/components/workspace/WorkspaceUI'
 import { AccountDialog, type AccountOperation } from '@/components/personal/AccountDialog'
 import { WorkspaceAccessContext } from '@/services/workspace-access-context'
-import { apiMode, services } from '@/services'
+import { services } from '@/services'
 import { useResource } from '@/services/use-resource'
 import { useAuth } from '@/services/auth-context'
 import { formatInstant } from '@/services/presentation'
@@ -107,7 +107,7 @@ function Administration() {
               <div className="filters">
                 <Field
                   label="Search accounts"
-                  maxLength={apiMode ? 200 : undefined}
+                  maxLength={200}
                   value={search}
                   onChange={(e) => filter('search', e.target.value)}
                 />
@@ -149,7 +149,7 @@ function Administration() {
                         label: 'State',
                         render: (a) => {
                           const active = a.account.status !== 'LOCKED'
-                          const canToggle = !apiMode || a.account.id !== identity!.me.account.id
+                          const canToggle = a.account.id !== identity!.me.account.id
                           return (
                             <div className="table-toggle-cell">
                               <span className={`badge ${active ? 'active' : 'locked'}`}>
@@ -237,11 +237,11 @@ function Administration() {
         )}
         <Panel title="Audit log" icon="info">
           <Field
-            label={apiMode ? 'Filter by action code' : 'Search audit log'}
-            maxLength={apiMode ? 100 : undefined}
-            placeholder={apiMode ? 'e.g. LEAD_TRANSFERRED' : undefined}
-            value={apiMode ? auditAction : auditSearch}
-            onChange={(e) => filter(apiMode ? 'auditAction' : 'auditSearch', e.target.value)}
+            label="Filter by action code"
+            maxLength={100}
+            placeholder="e.g. LEAD_TRANSFERRED"
+            value={auditAction}
+            onChange={(e) => filter('auditAction', e.target.value)}
           />
           <div className="form-grid">
             <Field

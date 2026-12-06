@@ -23,12 +23,6 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build
-        env:
-          VITE_DATA_SOURCE: api
-      - name: Build standalone mock
-        run: npm run build
-        env:
-          VITE_DATA_SOURCE: mock
       - name: Build production image on pull requests
         if: github.event_name == 'pull_request'
         run: docker build --platform linux/amd64 --build-arg RELEASE_SHA="$GITHUB_SHA" .

@@ -1,4 +1,3 @@
-import { apiMode } from '@/services'
 import { http } from '@/api/http'
 import { RegistrationDialog } from '@/components/RegistrationDialog'
 import { useState, useEffect, type FormEvent } from 'react'
@@ -11,10 +10,9 @@ export function Login() {
   const [registration, setRegistration] = useState(false),
     [registrationEnabled, setRegistrationEnabled] = useState(false)
   useEffect(() => {
-    if (apiMode)
-      void http<{ selfRegistrationEnabled: boolean }>('/auth/options')
-        .then((o) => setRegistrationEnabled(o.selfRegistrationEnabled))
-        .catch(() => setRegistrationEnabled(false))
+    void http<{ selfRegistrationEnabled: boolean }>('/auth/options')
+      .then((o) => setRegistrationEnabled(o.selfRegistrationEnabled))
+      .catch(() => setRegistrationEnabled(false))
   }, [])
   const auth = useAuth()
   const location = useLocation()

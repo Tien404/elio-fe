@@ -10,7 +10,7 @@ import {
   TextArea,
 } from '@/components/workspace/WorkspaceUI'
 import type { OfferingView } from '@/services/course-contracts'
-import { services, apiMode } from '@/services'
+import { services } from '@/services'
 import { useAction } from '@/services/use-action'
 import { useResource } from '@/services/use-resource'
 
@@ -146,7 +146,6 @@ export function OfferingEditor({
                     {pinned.data.courseCode} · {pinned.data.courseName}
                   </option>
                 )}
-              {!apiMode && <option value="new">Create a new catalog subject</option>}
             </Select>
             {catalog.data && (
               <Pager

@@ -7,7 +7,7 @@ import { QuizNav } from '@/components/quiz/QuizNav'
 import { useQuiz } from '@/services/use-quiz'
 import { quizResultStatus } from '@/services/quiz-status'
 import { useResource } from '@/services/use-resource'
-import { apiMode, services } from '@/services'
+import { services } from '@/services'
 import { useAuth } from '@/services/auth-context'
 export function QuizAttempts() {
   const { prefix } = useOfferingRoute()
@@ -94,7 +94,7 @@ export function QuizAttempts() {
             <p>
               Schedule and duration lock from the first attempt. Results release automatically after
               close, successful finalization and an Open course section. Failed processing is
-              unavailable. {!apiMode && 'Demo tools simulate the worker.'}
+              unavailable.
             </p>
           </Panel>
         </>

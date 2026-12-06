@@ -7,8 +7,7 @@ import { Badge, ConfirmDialog, LoadState } from '@/components/workspace/Workspac
 import { AssignmentEditor } from '@/components/assessment/AssignmentEditor'
 import { AssignmentNav, AssignmentLoad, Schedule } from '@/components/assessment/AssessmentUI'
 import { FileList } from '@/components/assessment/Files'
-import { SubmissionComposer } from '@/components/assessment/SubmissionComposer'
-import { services, apiMode } from '@/services'
+import { services } from '@/services'
 import { MvpSubmissionComposer } from '@/components/assessment/MvpSubmissionComposer'
 import { useResource } from '@/services/use-resource'
 import { useAuth } from '@/services/auth-context'
@@ -67,7 +66,7 @@ export function AssignmentDetail() {
               <Schedule view={view} />
               {view.attachments.length > 0 && <FileList files={view.attachments} />}
             </Panel>
-            {apiMode && view.teacher && (
+            {view.teacher && (
               <MvpSubmissionReview
                 key={view.assignment.id}
                 id={view.assignment.id}
@@ -76,23 +75,15 @@ export function AssignmentDetail() {
             )}
             {!view.teacher && (
               <>
-                {apiMode ? (
-                  <MvpSubmissionComposer
-                    key={`${identity!.me.account.id}:${view.assignment.id}`}
-                    view={view}
-                    changed={result.reload}
-                  />
-                ) : (
-                  <SubmissionComposer
-                    key={view.assignment.id}
-                    view={view}
-                    changed={result.reload}
-                  />
-                )}
+                <MvpSubmissionComposer
+                  key={`${identity!.me.account.id}:${view.assignment.id}`}
+                  view={view}
+                  changed={result.reload}
+                />
                 <SubmissionHistory
                   id={view.assignment.id}
                   streamVersion={view.submission?.version}
-                  publishedGradeMaxScore={apiMode ? view.assignment.maxScore : undefined}
+                  publishedGradeMaxScore={view.assignment.maxScore}
                 />
                 {view.ownGrade && (
                   <Panel title="Published grade and feedback" icon="publish-small">

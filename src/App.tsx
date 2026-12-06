@@ -17,7 +17,6 @@ import { Members } from '@/pages/workspace/Members'
 import { Team } from '@/pages/workspace/Team'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
 import { AuthProvider } from '@/components/AuthProvider'
-import { DemoControls } from '@/components/DemoControls'
 import { Shell } from '@/components/Shell'
 import { Button, Status } from '@/components/ui'
 import { Login } from '@/pages/Login'
@@ -142,7 +141,6 @@ function App() {
           </Route>
         </Routes>
       </Suspense>
-      <DemoControls />
       <ToastContainer
         position="top-right"
         autoClose={3500}

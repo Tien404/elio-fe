@@ -1,4 +1,3 @@
-import { DemoFaultControls } from '@/components/workspace/DemoFaultControls'
 import { WorkspaceAccessContext } from '@/services/workspace-access-context'
 import { LoadingBoundary } from '@/components/LoadingBoundary'
 import {
@@ -316,7 +315,6 @@ export function Dialog({
       <fieldset className="dialog-fields" disabled={!!accessError}>
         <LoadingBoundary>{children}</LoadingBoundary>
       </fieldset>
-      <DemoFaultControls />
     </dialog>
   )
 }

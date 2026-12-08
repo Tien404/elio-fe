@@ -70,6 +70,7 @@ export interface CreateOfferingInput {
   courseName?: string
   credits?: number
   learningInformation: string
+  instructorEmail?: string
 }
 export interface EditOfferingInput {
   title: string

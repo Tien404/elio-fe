@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { AssignmentEditor } from './AssignmentEditor'
 import { GroupEditorFields } from './GroupEditor'
-import { Dialog, Field, Status } from '@/components/ui'
+import { Dialog, Status } from '@/components/ui'
 import { ActionButton as Button, Feedback, Select } from '@/components/workspace/WorkspaceUI'
 import { assignmentPdf } from '@/services'
 import type { AssignmentInput } from '@/services/assessment-contracts'
 import { ServiceError, errorMessage } from '@/services/errors'
-import { PDF_MAX_BYTES } from '@/services/pdf-import'
+import { PdfImportUpload } from '@/components/workspace/PdfImportUpload'
 import type { ConfirmAssignment, GroupBounds, GroupPlan, ImportJob } from '@/services/pdf-import'
 import { useAction } from '@/services/use-action'
 
@@ -76,7 +76,6 @@ export function AssignmentPdfImport({
 }) {
   const storageKey = `elio:assignment-import:${actorId}:${offeringId}`
   const [job, setJob] = useState<ImportJob | null>(null)
-  const [file, setFile] = useState<File | null>(null)
   const [plan, setPlan] = useState<GroupPlan | null>(null)
   const [selected, setSelected] = useState(0)
   const [notice, setNotice] = useState('')
@@ -249,18 +248,20 @@ export function AssignmentPdfImport({
       group = current?.groups[selected]
     const placed = new Set(current?.groups.flatMap((item) => item.memberIds))
     return (
-      <section aria-label="Group plan">
+      <section className="pdf-review" aria-label="Group plan">
         <h3>Group plan</h3>
-        <Button
-          tone="secondary"
-          disabled={!boundsOf(input) || planAction.pending || saving}
-          onClick={() => {
-            setNotice('')
-            void planAction.run(() => calculate(input, job!))
-          }}
-        >
-          {planAction.pending ? 'Calculating…' : 'Calculate groups'}
-        </Button>
+        <div className="actions">
+          <Button
+            tone="secondary"
+            disabled={!boundsOf(input) || planAction.pending || saving}
+            onClick={() => {
+              setNotice('')
+              void planAction.run(() => calculate(input, job!))
+            }}
+          >
+            {planAction.pending ? 'Calculating…' : 'Calculate groups'}
+          </Button>
+        </div>
         <Feedback action={planAction} />
         {current && (
           <p>
@@ -330,7 +331,6 @@ export function AssignmentPdfImport({
     sessionStorage.removeItem(storageKey)
     setJob(null)
     setPlan(null)
-    setFile(null)
     setNotice('')
     action.clear()
     planAction.clear()
@@ -356,34 +356,37 @@ export function AssignmentPdfImport({
           confirm,
           groups: reviewGroups,
           evidence: (
-            <>
+            <section className="pdf-review" aria-label="PDF review">
               <p>
                 Review the extracted fields before saving. Times entered below use Vietnam time
                 (UTC+7).
               </p>
               {notice && <Status>{notice}</Status>}
               <Feedback action={action} />
-              {job.source && (
+              <div className="actions">
+                {job.source && (
+                  <Button
+                    icon="download-dark"
+                    tone="secondary"
+                    disabled={reading || saving}
+                    onClick={() => void download(job)}
+                  >
+                    {reading ? 'Downloading…' : 'Download source PDF'}
+                  </Button>
+                )}
                 <Button
                   tone="secondary"
-                  disabled={reading || saving}
-                  onClick={() => void download(job)}
+                  disabled={saving || planAction.pending || reading}
+                  onClick={chooseAnother}
                 >
-                  {reading ? 'Downloading…' : 'Download source PDF'}
+                  Choose another PDF
                 </Button>
-              )}
-              <Button
-                tone="secondary"
-                disabled={saving || planAction.pending || reading}
-                onClick={chooseAnother}
-              >
-                Choose another PDF
-              </Button>
-              <details>
+              </div>
+              <details className="file-details">
                 <summary>Extracted fields and sources</summary>
                 <dl>
                   {Object.entries(job.preview.fields).map(([key, field]) => (
-                    <div key={key} className="material-body">
+                    <div key={key}>
                       <dt>
                         <strong>{labels[key] ?? key}</strong>
                       </dt>
@@ -391,8 +394,7 @@ export function AssignmentPdfImport({
                         {field.value == null ? 'Needs review' : String(field.value)}
                         {field.source && (
                           <small>
-                            {' '}
-                            · Page {field.source.page} · {field.source.excerpt}
+                            Page {field.source.page} · {field.source.excerpt}
                           </small>
                         )}
                       </dd>
@@ -411,7 +413,7 @@ export function AssignmentPdfImport({
                   ))}
                 </ul>
               )}
-            </>
+            </section>
           ),
         }}
       />
@@ -421,54 +423,47 @@ export function AssignmentPdfImport({
   return (
     <Dialog
       title="Import assignment PDF"
+      icon="assignments"
       close={() => {
         if (!action.pending) close()
       }}
     >
       <Feedback action={action} />
       {!job && (
-        <>
-          <p>Choose a PDF with selectable text, up to 10 MiB and 30 pages.</p>
-          <Field
-            label="Assignment PDF"
-            type="file"
-            accept=".pdf,application/pdf"
-            disabled={action.pending}
-            onChange={(event) => {
-              setFile(event.target.files?.[0] ?? null)
-              action.clear()
-            }}
-          />
-          {file && file.size > PDF_MAX_BYTES && (
-            <Status error>The PDF exceeds the 10 MiB limit.</Status>
-          )}
-          <Button
-            disabled={!file || file.size > PDF_MAX_BYTES || action.pending}
-            onClick={() => {
-              if (file) void action.run(() => assignmentPdf.create(offeringId, file), accept)
-            }}
-          >
-            {action.pending ? 'Uploading…' : 'Upload PDF'}
-          </Button>
-        </>
+        <PdfImportUpload
+          label="Assignment PDF"
+          pending={action.pending}
+          close={close}
+          onFileChange={action.clear}
+          upload={(file) => void action.run(() => assignmentPdf.create(offeringId, file), accept)}
+        />
       )}
-      {pendingJob && (
+      {pendingJob && !pollError && (
         <Status>
           {job?.status === 'QUEUED' ? 'Waiting for the PDF worker…' : 'Reading the PDF…'}
         </Status>
       )}
-      {pendingJob && pollError && (
-        <>
-          <Status error>{pollError}</Status>
-          <Button tone="secondary" onClick={() => setPollError('')}>
-            Retry status check
-          </Button>
-        </>
-      )}
+      {pendingJob && pollError && <Status error>{pollError}</Status>}
       {job?.status === 'FAILED' && (
-        <>
-          <Status error>{job.issues[0]?.message ?? 'The PDF could not be processed.'}</Status>
-          {job.retryable && (
+        <Status error>{job.issues[0]?.message ?? 'The PDF could not be processed.'}</Status>
+      )}
+      {job?.status === 'EXPIRED' && <Status error>This PDF import has expired.</Status>}
+      {job && (
+        <div className="actions">
+          <Button icon="cancel-dark" tone="secondary" disabled={action.pending} onClick={close}>
+            Close
+          </Button>
+          {pendingJob && pollError && (
+            <Button tone="secondary" onClick={() => setPollError('')}>
+              Retry status check
+            </Button>
+          )}
+          {!pendingJob && !job.receipt && (
+            <Button tone="secondary" disabled={action.pending} onClick={chooseAnother}>
+              Choose another PDF
+            </Button>
+          )}
+          {job.status === 'FAILED' && job.retryable && (
             <Button
               disabled={action.pending}
               onClick={() => void action.run(() => assignmentPdf.retry(offeringId, job), accept)}
@@ -476,16 +471,10 @@ export function AssignmentPdfImport({
               Retry extraction
             </Button>
           )}
-        </>
-      )}
-      {job?.status === 'EXPIRED' && <Status error>This PDF import has expired.</Status>}
-      {job?.receipt && (
-        <Button onClick={() => finish(job.receipt!.draftId)}>Open saved draft</Button>
-      )}
-      {job && !pendingJob && !job.receipt && (
-        <Button tone="secondary" disabled={action.pending} onClick={chooseAnother}>
-          Choose another PDF
-        </Button>
+          {job.receipt && (
+            <Button onClick={() => finish(job.receipt!.draftId)}>Open saved draft</Button>
+          )}
+        </div>
       )}
     </Dialog>
   )

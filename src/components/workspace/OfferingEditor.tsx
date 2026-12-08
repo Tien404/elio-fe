@@ -18,10 +18,12 @@ export function OfferingEditor({
   saved,
   close,
   courseId,
+  assignLead = false,
 }: {
   saved?: OfferingView
   close(): void
   courseId?: number
+  assignLead?: boolean
 }) {
   const action = useAction(),
     navigate = useNavigate()
@@ -47,6 +49,7 @@ export function OfferingEditor({
   const [title, setTitle] = useState(saved?.offering.title ?? '')
   const [semester, setSemester] = useState(saved?.offering.semester ?? '')
   const [sectionCode, setSectionCode] = useState(saved?.offering.sectionCode ?? '')
+  const [instructorEmail, setInstructorEmail] = useState('')
   const [info, setInfo] = useState(saved?.learningInformation ?? '')
   const [expected, setExpected] = useState(saved?.offering.version)
   async function reload() {
@@ -81,6 +84,7 @@ export function OfferingEditor({
               semester,
               sectionCode,
               learningInformation: info,
+              instructorEmail: assignLead ? instructorEmail.trim() : undefined,
             }),
       (value) => {
         close()
@@ -104,7 +108,9 @@ export function OfferingEditor({
         {!saved && (
           <>
             <p className="form-description">
-              You will be the active lead instructor. New sections start as drafts.
+              {assignLead
+                ? 'Choose an active instructor to lead the new draft section.'
+                : 'You will be the active lead instructor. New sections start as drafts.'}
             </p>
             <Field
               label="Search catalog"
@@ -184,6 +190,17 @@ export function OfferingEditor({
               </>
             )}
           </>
+        )}
+        {!saved && assignLead && (
+          <Field
+            label="Lead instructor email"
+            type="email"
+            autoComplete="off"
+            required
+            maxLength={254}
+            value={instructorEmail}
+            onChange={(e) => setInstructorEmail(e.target.value)}
+          />
         )}
         <Field
           label="Name"

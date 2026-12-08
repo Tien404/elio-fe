@@ -12,6 +12,7 @@ import type { Offering } from '@/services/contracts'
 import { services } from '@/services'
 import { useResource } from '@/services/use-resource'
 import { useAuth } from '@/services/auth-context'
+import { canCreateCourseSection } from '@/services/navigation'
 
 export function Offerings({
   create = false,
@@ -82,6 +83,7 @@ export function Offerings({
     </div>
   )
   const closeCreate = () => navigate('/offerings')
+  const canCreate = canCreateCourseSection(me)
   return (
     <div className="course-workspace">
       <div className="course-page-heading">
@@ -98,7 +100,7 @@ export function Offerings({
               Browse catalog
             </Link>
           )}
-          {me.account.role === 'INSTRUCTOR' && me.canCreateCourse && (
+          {canCreate && (
             <Link className="button primary" to="/offerings/new">
               <Icon name="add-white" size={16} />
               Create course section
@@ -307,10 +309,14 @@ export function Offerings({
         )}
       </Panel>
       {create &&
-        (me.account.role === 'INSTRUCTOR' && me.canCreateCourse ? (
-          <OfferingEditor courseId={courseId} close={closeCreate} />
+        (canCreate ? (
+          <OfferingEditor
+            courseId={courseId}
+            assignLead={me.account.role === 'ADMIN'}
+            close={closeCreate}
+          />
         ) : (
-          <Status error>Course creation capability for an active instructor is required.</Status>
+          <Status error>You do not have permission to create course sections.</Status>
         ))}
       {editing && <OfferingEditor saved={editing} close={() => setEditing(undefined)} />}
       {command && (

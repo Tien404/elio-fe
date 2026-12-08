@@ -23,7 +23,7 @@ test('calendar range includes the last Vietnam day and rolls over at local midni
   assert.equal(vietnamDayBoundary('2026-11-31'), null)
 })
 
-test('creating a course section requires an instructor with permission', () => {
+test('an active administrator or permitted instructor can create course sections', () => {
   const page = pages.find(({ path }) => path === '/offerings/new')
   assert.ok(page)
   const instructor: MeView = {
@@ -40,6 +40,12 @@ test('creating a course section requires an instructor with permission', () => {
   }
   assert.equal(canAccess(page, instructor), false)
   assert.equal(canAccess(page, { ...instructor, canCreateCourse: true }), true)
+  const admin: MeView = { ...instructor, account: { ...instructor.account, role: 'ADMIN' } }
+  assert.equal(canAccess(page, admin), true)
+  assert.equal(
+    canAccess(page, { ...admin, account: { ...admin.account, status: 'LOCKED' } }),
+    false,
+  )
   assert.equal(
     canAccess(page, {
       ...instructor,

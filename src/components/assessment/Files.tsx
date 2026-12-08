@@ -27,6 +27,65 @@ export function UploadCloudIcon() {
   )
 }
 
+export function UploadDropzone({
+  label,
+  hint,
+  disabled = false,
+  multiple = false,
+  accept,
+  onFiles,
+}: {
+  label: string
+  hint: string
+  disabled?: boolean
+  multiple?: boolean
+  accept?: string
+  onFiles(files: File[]): void
+}) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [dragging, setDragging] = useState(false)
+
+  return (
+    <div
+      className={`upload-dropzone${dragging ? ' is-dragging' : ''}${disabled ? ' is-disabled' : ''}`}
+      onDragOver={(e) => {
+        e.preventDefault()
+        if (!disabled) setDragging(true)
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={(e) => {
+        e.preventDefault()
+        setDragging(false)
+        if (disabled) return
+        onFiles(Array.from(e.dataTransfer.files))
+      }}
+    >
+      <input
+        ref={inputRef}
+        type="file"
+        multiple={multiple}
+        accept={accept}
+        aria-label={label}
+        hidden
+        disabled={disabled}
+        onChange={(e) => {
+          const picked = Array.from(e.target.files ?? [])
+          e.target.value = ''
+          onFiles(picked)
+        }}
+      />
+      <div className="upload-dropzone-icon">
+        <UploadCloudIcon />
+      </div>
+      <p className="upload-dropzone-title">Choose a file or drag &amp; drop it here.</p>
+      <p className="upload-dropzone-hint">{hint}</p>
+      <Button tone="secondary" disabled={disabled} onClick={() => inputRef.current?.click()}>
+        Browse Files
+      </Button>
+    </div>
+  )
+}
+
 export function FileList({
   files,
   remove,
@@ -112,8 +171,6 @@ export function FileUploader({
   change: (files: FileAsset[]) => void
   disabled?: boolean
 }) {
-  const inputRef = useRef<HTMLInputElement>(null)
-  const [dragging, setDragging] = useState(false)
   const [uploadingQueue, setUploadingQueue] = useState<{ name: string; size: number }[]>([])
   const action = useAction()
 
@@ -150,46 +207,17 @@ export function FileUploader({
         20 MB each
       </legend>
 
-      <div
-        className={`upload-dropzone${dragging ? ' is-dragging' : ''}${isLocked ? ' is-disabled' : ''}`}
-        onDragOver={(e) => {
-          e.preventDefault()
-          if (!isLocked) setDragging(true)
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(e) => {
-          e.preventDefault()
-          setDragging(false)
-          if (isLocked) return
-          const dropped = Array.from(e.dataTransfer.files ?? [])
-          void processFiles(dropped)
-        }}
-      >
-        <input
-          ref={inputRef}
-          type="file"
-          multiple
-          hidden
-          disabled={isLocked}
-          onChange={(e) => {
-            const picked = Array.from(e.target.files ?? [])
-            e.target.value = ''
-            void processFiles(picked)
-          }}
-        />
-        <div className="upload-dropzone-icon">
-          <UploadCloudIcon />
-        </div>
-        <p className="upload-dropzone-title">Choose a file or drag &amp; drop it here.</p>
-        <p className="upload-dropzone-hint">
-          {files.length >= 5
+      <UploadDropzone
+        label={purpose === 'SUBMISSION' ? 'Submission files' : 'Assignment attachments'}
+        hint={
+          files.length >= 5
             ? 'Maximum of 5 files reached.'
-            : `Up to 5 files, 20 MB each (${5 - files.length} remaining).`}
-        </p>
-        <Button tone="secondary" disabled={isLocked} onClick={() => inputRef.current?.click()}>
-          Browse Files
-        </Button>
-      </div>
+            : `Up to 5 files, 20 MB each (${5 - files.length} remaining).`
+        }
+        disabled={isLocked}
+        multiple
+        onFiles={(incoming) => void processFiles(incoming)}
+      />
 
       <Feedback action={action} />
 

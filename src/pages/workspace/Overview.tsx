@@ -63,9 +63,26 @@ export function Overview() {
               )
             }
           >
-            <p>
-              {o.courseCode} · {o.sectionCode} · {o.semester} · <Badge value={o.status} />
-            </p>
+            <dl className="course-overview-details">
+              <div>
+                <dt>Course code:</dt>
+                <dd>{o.courseCode}</dd>
+              </div>
+              <div>
+                <dt>Section:</dt>
+                <dd>{o.sectionCode}</dd>
+              </div>
+              <div>
+                <dt>Semester:</dt>
+                <dd>{o.semester}</dd>
+              </div>
+              <div>
+                <dt>Status:</dt>
+                <dd>
+                  <Badge value={o.status} />
+                </dd>
+              </div>
+            </dl>
             {view.permissions.academic && (
               <p className="material-body">
                 {view.learningInformation || 'Learning information has not been added.'}
@@ -78,7 +95,7 @@ export function Overview() {
               </Status>
             )}
           </Panel>
-          {view.permissions.academic ? (
+          {view.permissions.academic && (
             <>
               <LearningSummary view={view} />
               <AssignmentSummary id={o.id} />
@@ -88,22 +105,6 @@ export function Overview() {
                 canPublish={view.permissions.teach && o.status === 'OPEN'}
               />
             </>
-          ) : (
-            <Panel
-              title="Operational metadata only"
-              icon="info"
-              actions={
-                <Link className="button secondary" to={`/offerings/${o.id}/team`}>
-                  Review teaching team
-                </Link>
-              }
-            >
-              <p>
-                Administrator access includes section state, membership metadata and staffing
-                support. Private materials, announcements, submissions and grades require current
-                academic membership.
-              </p>
-            </Panel>
           )}
         </div>
         <TeamSummary id={o.id} />

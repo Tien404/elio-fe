@@ -19,6 +19,7 @@ export function Catalog() {
     <div className="course-workspace">
       <h1>Course catalog</h1>
       <Panel
+        fill
         title="Catalog subjects"
         icon="catalog"
         actions={

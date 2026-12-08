@@ -114,6 +114,7 @@ export function Offerings({
         </div>
       </div>
       <Panel
+        fill
         title={me.account.role === 'STUDENT' ? 'Your course sections' : 'Managed course sections'}
         icon="book-small"
       >

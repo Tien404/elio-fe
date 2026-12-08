@@ -357,10 +357,6 @@ export function AssignmentPdfImport({
           groups: reviewGroups,
           evidence: (
             <section className="pdf-review" aria-label="PDF review">
-              <p>
-                Review the extracted fields before saving. Times entered below use Vietnam time
-                (UTC+7).
-              </p>
               {notice && <Status>{notice}</Status>}
               <Feedback action={action} />
               <div className="actions">
@@ -439,9 +435,7 @@ export function AssignmentPdfImport({
         />
       )}
       {pendingJob && !pollError && (
-        <Status>
-          {job?.status === 'QUEUED' ? 'Waiting for the PDF worker…' : 'Reading the PDF…'}
-        </Status>
+        <Status>{job?.status === 'QUEUED' ? 'Waiting…' : 'Reading the PDF…'}</Status>
       )}
       {pendingJob && pollError && <Status error>{pollError}</Status>}
       {job?.status === 'FAILED' && (

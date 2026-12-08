@@ -32,7 +32,7 @@ export function Inbox() {
   return (
     <div className="course-workspace">
       <PageHeader title="Notifications" />
-      <Panel title="Your notifications" icon="messages">
+      <Panel fill title="Your notifications" icon="messages">
         <div className="filters">
           <Field
             label="Search notifications"

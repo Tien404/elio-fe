@@ -82,7 +82,7 @@ export function Assignments() {
           </>
         }
       />
-      <Panel title="All assignments" icon="assignments">
+      <Panel fill title="All assignments" icon="assignments">
         <div className="filters">
           <Field
             label="Search assignments"

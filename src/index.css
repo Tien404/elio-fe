@@ -219,6 +219,17 @@ input[aria-invalid='true'] {
   padding: 20px;
   margin-bottom: 24px;
 }
+.workspace > main:has(.panel-fill),
+.workspace > main :is(.loading-boundary, .course-workspace, .offering-content):has(.panel-fill),
+.panel-fill {
+  display: flex;
+  flex-direction: column;
+}
+.workspace > main :is(.loading-boundary, .course-workspace, .offering-content):has(.panel-fill),
+.panel-fill,
+.panel-fill > .empty-state {
+  flex: 1 0 auto;
+}
 .panel h2 {
   font-size: 1.25rem;
   display: flex;
@@ -1103,6 +1114,23 @@ progress::-moz-progress-bar {
 }
 .overview-columns table {
   min-width: 440px;
+}
+.course-overview-details {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 16px;
+}
+.course-overview-details > div {
+  display: contents;
+}
+.course-overview-details dt {
+  color: var(--muted);
+}
+.course-overview-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 .team-summary-person {
   padding: 12px 0;

@@ -357,10 +357,6 @@ export function AssignmentPdfImport({
           groups: reviewGroups,
           evidence: (
             <section className="pdf-review" aria-label="PDF review">
-              <p>
-                Review the extracted fields before saving. Times entered below use Vietnam time
-                (UTC+7).
-              </p>
               {notice && <Status>{notice}</Status>}
               <Feedback action={action} />
               <div className="actions">

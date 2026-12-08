@@ -85,6 +85,7 @@ export function Calendar() {
         }
       />
       <Panel
+        fill={display === 'list'}
         title={display === 'calendar' ? 'Monthly activities' : 'Upcoming deadlines'}
         icon="calendar"
       >

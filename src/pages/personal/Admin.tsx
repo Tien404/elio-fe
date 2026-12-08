@@ -217,10 +217,7 @@ function Administration() {
               )}
             </Panel>
             <Panel title="Course metadata" icon="book-small">
-              <p>
-                Course metadata and staffing operations are available in Course sections. Academic
-                content is governed by teaching membership.
-              </p>
+              <p>Academic content is governed by teaching membership.</p>
               <div className="actions">
                 <Link className="button secondary" to="/offerings">
                   Search course sections

@@ -132,14 +132,16 @@ export function Panel({
   icon,
   children,
   actions,
+  fill = false,
 }: {
   title: string
   icon?: string
   children: ReactNode
   actions?: ReactNode
+  fill?: boolean
 }) {
   return (
-    <section className="panel">
+    <section className={fill ? 'panel panel-fill' : 'panel'}>
       {actions ? (
         <div className="panel-heading">
           <h2>

@@ -94,7 +94,7 @@ export function Quizzes() {
           </>
         }
       />
-      <Panel title="All quizzes" icon="quizzes">
+      <Panel fill title="All quizzes" icon="quizzes">
         <div className="filters">
           <Field
             label="Search quizzes"

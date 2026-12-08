@@ -190,6 +190,7 @@ export function Materials() {
             </Panel>
           )}
           <Panel
+            fill={!materialId}
             title="Materials"
             icon="document-small"
             actions={

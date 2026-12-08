@@ -97,7 +97,7 @@ export function QuestionBank() {
             result.error || section.error ? 'offering-content permission-lost' : 'offering-content'
           }
         >
-          <Panel title="Questions" icon="question-bank">
+          <Panel fill title="Questions" icon="question-bank">
             <div className="filters">
               {!fixedId && (
                 <SectionPicker

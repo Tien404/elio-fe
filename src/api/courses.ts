@@ -149,6 +149,7 @@ export const apiCourses: CourseService = {
         '/offerings',
         json('POST', {
           courseCode: input.courseCode,
+          instructorEmail: input.instructorEmail,
           title: input.title,
           semester: input.semester,
           sectionCode: input.sectionCode,

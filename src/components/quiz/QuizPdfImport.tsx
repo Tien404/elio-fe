@@ -5,7 +5,7 @@ import { QuizEditor } from './QuizEditor'
 import { QuestionEditor } from './QuestionEditor'
 import { quizPdf } from '@/services'
 import { ServiceError } from '@/services/errors'
-import { PDF_MAX_BYTES } from '@/services/pdf-import'
+import { PdfImportUpload } from '@/components/workspace/PdfImportUpload'
 import type { ConfirmQuizQuestion, ImportField, ImportJob } from '@/services/pdf-import'
 import type { QuestionInput, QuizInput } from '@/services/quiz-contracts'
 import { useAction } from '@/services/use-action'
@@ -133,11 +133,12 @@ function QuizImportReview({
   }
 
   const fields = (
-    <>
+    <section className="pdf-review" aria-label="PDF review">
       <h3>Review questions</h3>
       <div className="actions">
         {job.source && (
           <Button
+            icon="download-dark"
             tone="secondary"
             disabled={download.pending}
             onClick={() =>
@@ -173,7 +174,7 @@ function QuizImportReview({
       {rows.length === 0 && (
         <Status error>Keep at least one supported question to save a draft.</Status>
       )}
-      <ol className="quiz-selected">
+      <ol className="quiz-selected pdf-review-questions">
         {rows.map((row) => {
           const issues = job.issues.filter((issue) =>
             issue.field?.startsWith(`questions.${row.number}.`),
@@ -204,7 +205,7 @@ function QuizImportReview({
                     : 'Unsupported or unclear type. Edit as a supported type or remove this question.'}
                 </Status>
               )}
-              <details>
+              <details className="file-details">
                 <summary>PDF sources and extraction issues</summary>
                 <ul>
                   {Object.entries(row.fields).flatMap(([field, value]) =>
@@ -223,6 +224,7 @@ function QuizImportReview({
               </details>
               <div className="actions">
                 <Button
+                  icon="edit"
                   tone="secondary"
                   aria-label={`Edit question ${row.number}`}
                   onClick={() => setEditing(row.number)}
@@ -230,6 +232,8 @@ function QuizImportReview({
                   Edit question
                 </Button>
                 <Button
+                  danger
+                  icon="trash-white"
                   tone="secondary"
                   aria-label={`Remove question ${row.number}`}
                   onClick={() => setRows((old) => old.filter((item) => item.number !== row.number))}
@@ -260,7 +264,7 @@ function QuizImportReview({
           <Status error>The confirmed total must match the calculated total.</Status>
         )}
       </div>
-    </>
+    </section>
   )
   return (
     <>
@@ -313,7 +317,6 @@ export function QuizPdfImport({
 }) {
   const storage = `elio:quiz-import:${actorId}:${offeringId}`
   const [job, setJob] = useState<ImportJob | null>(null)
-  const [file, setFile] = useState<File | null>(null)
   const [checkStatus, setCheckStatus] = useState(0)
   const [pollError, setPollError] = useState('')
   const action = useAction()
@@ -358,7 +361,6 @@ export function QuizPdfImport({
   function chooseAnother() {
     sessionStorage.removeItem(storage)
     setJob(null)
-    setFile(null)
     setPollError('')
     action.clear()
   }
@@ -375,44 +377,21 @@ export function QuizPdfImport({
   return (
     <Dialog
       title="Import quiz PDF"
+      icon="quizzes"
       close={() => {
         if (!action.pending) close()
       }}
     >
       <Feedback action={action} />
-      {pollError && (
-        <>
-          <Status error>{pollError}</Status>
-          <Button tone="secondary" onClick={() => setCheckStatus((n) => n + 1)}>
-            Retry status check
-          </Button>
-        </>
-      )}
+      {pollError && <Status error>{pollError}</Status>}
       {!job && !id && (
-        <>
-          <p>Choose a PDF with selectable text, up to 10 MiB and 30 pages.</p>
-          <Field
-            label="Quiz PDF"
-            type="file"
-            accept=".pdf,application/pdf"
-            disabled={action.pending}
-            onChange={(event) => {
-              setFile(event.target.files?.[0] ?? null)
-              action.clear()
-            }}
-          />
-          {file && file.size > PDF_MAX_BYTES && (
-            <Status error>The PDF exceeds the 10 MiB limit.</Status>
-          )}
-          <Button
-            disabled={!file || file.size > PDF_MAX_BYTES || action.pending}
-            onClick={() => {
-              if (file) void action.run(() => quizPdf.create(offeringId, file), accept)
-            }}
-          >
-            {action.pending ? 'Uploading…' : 'Upload PDF'}
-          </Button>
-        </>
+        <PdfImportUpload
+          label="Quiz PDF"
+          pending={action.pending}
+          close={close}
+          onFileChange={action.clear}
+          upload={(file) => void action.run(() => quizPdf.create(offeringId, file), accept)}
+        />
       )}
       {(pending || (!job && !!id)) && !pollError && (
         <Status>
@@ -420,9 +399,25 @@ export function QuizPdfImport({
         </Status>
       )}
       {job?.status === 'FAILED' && (
-        <>
-          <Status error>{job.issues[0]?.message ?? 'The PDF could not be processed.'}</Status>
-          {job.retryable && (
+        <Status error>{job.issues[0]?.message ?? 'The PDF could not be processed.'}</Status>
+      )}
+      {job?.status === 'EXPIRED' && <Status error>This PDF import has expired.</Status>}
+      {(job || !!id) && (
+        <div className="actions">
+          <Button icon="cancel-dark" tone="secondary" disabled={action.pending} onClick={close}>
+            Close
+          </Button>
+          {pollError && (
+            <Button tone="secondary" onClick={() => setCheckStatus((n) => n + 1)}>
+              Retry status check
+            </Button>
+          )}
+          {((job && !pending && !job.receipt) || (!!id && !!pollError)) && (
+            <Button tone="secondary" disabled={action.pending} onClick={chooseAnother}>
+              Choose another PDF
+            </Button>
+          )}
+          {job?.status === 'FAILED' && job.retryable && (
             <Button
               disabled={action.pending}
               onClick={() => void action.run(() => quizPdf.retry(offeringId, job), accept)}
@@ -430,16 +425,10 @@ export function QuizPdfImport({
               Retry extraction
             </Button>
           )}
-        </>
-      )}
-      {job?.status === 'EXPIRED' && <Status error>This PDF import has expired.</Status>}
-      {job?.receipt && (
-        <Button onClick={() => finish(job.receipt!.draftId)}>Open saved draft</Button>
-      )}
-      {((job && !pending && !job.receipt) || (!!id && !!pollError)) && (
-        <Button tone="secondary" disabled={action.pending} onClick={chooseAnother}>
-          Choose another PDF
-        </Button>
+          {job?.receipt && (
+            <Button onClick={() => finish(job.receipt!.draftId)}>Open saved draft</Button>
+          )}
+        </div>
       )}
     </Dialog>
   )

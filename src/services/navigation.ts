@@ -6,8 +6,16 @@ export interface PageRoute {
   stage: string
   icon: string
   roles?: Role[]
-  capability?: 'canCreateCourse'
+  allows?: (me: MeView) => boolean
 }
+
+export function canCreateCourseSection(me: MeView) {
+  return (
+    me.account.status === 'ACTIVE' &&
+    (me.account.role === 'ADMIN' || (me.account.role === 'INSTRUCTOR' && me.canCreateCourse))
+  )
+}
+
 export const pages: PageRoute[] = [
   { path: '/dashboard', title: 'Dashboard', family: 'S02', stage: 'FE04', icon: 'dashboard' },
   {
@@ -24,8 +32,7 @@ export const pages: PageRoute[] = [
     family: 'S03',
     stage: 'FE01',
     icon: 'offerings',
-    roles: ['INSTRUCTOR'],
-    capability: 'canCreateCourse',
+    allows: canCreateCourseSection,
   },
   { path: '/offerings', title: 'Course sections', family: 'S03', stage: 'FE01', icon: 'offerings' },
   {
@@ -154,8 +161,5 @@ export const pages: PageRoute[] = [
   },
 ]
 export function canAccess(page: PageRoute, me: MeView) {
-  return (
-    (!page.roles || page.roles.includes(me.account.role)) &&
-    (!page.capability || me[page.capability])
-  )
+  return (!page.roles || page.roles.includes(me.account.role)) && (!page.allows || page.allows(me))
 }

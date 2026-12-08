@@ -1594,6 +1594,48 @@ textarea {
 .version-history[open] summary {
   margin-bottom: 10px;
 }
+.pdf-review {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pdf-review :is(h3, h4, dl, dd, p, .field, .status, .file-details, .quiz-scoring-summary) {
+  margin: 0;
+}
+.pdf-review dl {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.pdf-review dd small {
+  display: block;
+  color: var(--muted);
+}
+.quiz-selected.pdf-review-questions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pdf-review-questions > li {
+  display: grid;
+  gap: 8px;
+}
+.pdf-review-questions ul {
+  margin: 0;
+  padding-left: 20px;
+}
+.pdf-review-questions ul li {
+  padding: 0;
+  border: 0;
+}
+@media (max-width: 600px) {
+  .pdf-review .quiz-scoring-summary {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+}
 .quiz-scoring-summary {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

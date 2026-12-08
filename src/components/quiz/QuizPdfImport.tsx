@@ -394,9 +394,7 @@ export function QuizPdfImport({
         />
       )}
       {(pending || (!job && !!id)) && !pollError && (
-        <Status>
-          {job?.status === 'QUEUED' ? 'Waiting for the PDF worker…' : 'Reading the import…'}
-        </Status>
+        <Status>{job?.status === 'QUEUED' ? 'Waiting…' : 'Reading the import…'}</Status>
       )}
       {job?.status === 'FAILED' && (
         <Status error>{job.issues[0]?.message ?? 'The PDF could not be processed.'}</Status>

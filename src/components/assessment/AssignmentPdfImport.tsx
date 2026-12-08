@@ -435,9 +435,7 @@ export function AssignmentPdfImport({
         />
       )}
       {pendingJob && !pollError && (
-        <Status>
-          {job?.status === 'QUEUED' ? 'Waiting for the PDF worker…' : 'Reading the PDF…'}
-        </Status>
+        <Status>{job?.status === 'QUEUED' ? 'Waiting…' : 'Reading the PDF…'}</Status>
       )}
       {pendingJob && pollError && <Status error>{pollError}</Status>}
       {job?.status === 'FAILED' && (
